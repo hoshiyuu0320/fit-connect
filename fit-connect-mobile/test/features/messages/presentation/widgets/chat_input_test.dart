@@ -8,12 +8,12 @@ import 'package:fit_connect_mobile/core/theme/app_theme.dart';
 import 'package:fit_connect_mobile/features/messages/presentation/widgets/chat_input.dart';
 import 'package:fit_connect_mobile/features/messages/presentation/widgets/quick_action_bar.dart';
 import 'package:fit_connect_mobile/features/subscription/providers/ai_features_enabled_provider.dart';
+import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
 
 /// 入力エリア（正本 `Composer` / `InputRow` / `ComposerTags` / `mode="form"`）
 Future<void> _pump(
   WidgetTester tester, {
-  Future<void> Function(String, List<String>?, String?, Map<String, dynamic>?)?
-      onSend,
+  ChatSendCallback? onSend,
   String? replyToContent,
   String? replyToSenderName,
   String? editingMessageId,
@@ -48,7 +48,8 @@ Future<void> _pump(
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: maxHeight),
                 child: ChatInput(
-                  onSend: onSend ?? (text, images, replyTo, metadata) async {},
+                  onSend: onSend ??
+                      (text, images, replyTo, metadata, messageId) async {},
                   userId: 'user-1',
                   replyToMessageId: replyToContent == null ? null : 'm1',
                   replyToContent: replyToContent,
@@ -111,7 +112,8 @@ void main() {
 
   testWidgets('空のあいだ送信は opacity 0.4・入力すると押せて、送ると入力欄が空になる', (tester) async {
     final sent = <String>[];
-    await _pump(tester, onSend: (text, images, replyTo, metadata) async {
+    await _pump(tester,
+        onSend: (text, images, replyTo, metadata, messageId) async {
       sent.add(text);
     });
 
@@ -205,6 +207,53 @@ void main() {
     expect(find.text('運動を記録'), findsNothing);
     expect(find.byType(QuickActionBar), findsOneWidget);
   });
+
+  for (final form in ['体重', '食事', '運動']) {
+    testWidgets(
+        '記録フォーム（$form）を開くと、入力欄のフォーカスが外れてキーボードの接続も閉じる（フォーカスだけ残らない）。'
+        '閉じても入力欄は作り直さず、フォーカスは勝手に付けない', (tester) async {
+      await _pump(tester);
+      // 入力行の入力欄（記録フォームの入力欄とは別）
+      final inputField = find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.hintText == 'メッセージを入力');
+      EditableTextState editable() => tester.state<EditableTextState>(
+          find.descendant(of: inputField, matching: find.byType(EditableText)));
+      await tester.showKeyboard(inputField);
+      await tester.pump();
+      final focusNode = tester.widget<TextField>(inputField).focusNode!;
+      final before = editable();
+      expect(focusNode.hasFocus, isTrue);
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      // クイック操作でフォームを開く: フォーカスもキーボードの接続も外れる（どちらかだけにならない）
+      await tester.tap(find.descendant(
+          of: find.byType(QuickActionBar), matching: find.text(form)));
+      await tester.pumpAndSettle();
+      expect(find.text('$formを記録'), findsOneWidget);
+      expect(focusNode.hasFocus, isFalse);
+      expect(tester.testTextInput.hasAnyClients, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+      // 入力欄そのものは作り直さない
+      expect(editable(), same(before));
+
+      // フォームの×で閉じる: 入力欄は作り直さず、フォーカスは勝手に付けない
+      await tester.tap(find.byType(FcCloseButton));
+      await tester.pumpAndSettle();
+      expect(find.text('$formを記録'), findsNothing);
+      expect(editable(), same(before));
+      expect(focusNode.hasFocus, isFalse);
+      expect(tester.testTextInput.hasAnyClients, isFalse);
+
+      // 入力欄にフォーカスすれば、ふつうにキーボードが開く（フォーカスと接続が食い違わない）
+      await tester.showKeyboard(inputField);
+      await tester.pump();
+      expect(editable(), same(before));
+      expect(focusNode.hasFocus, isTrue);
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+    });
+  }
 
   testWidgets('親が高さを制限しても、記録フォームを開いてはみ出さない（フォームの側がスクロール）', (tester) async {
     await _pump(tester, maxHeight: 300);

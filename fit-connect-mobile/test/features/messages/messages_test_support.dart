@@ -50,13 +50,27 @@ Message testMessage({
 }
 
 class FakeMessages extends PaginatedMessages {
-  FakeMessages(this.messages, {this.hasMore = false});
+  FakeMessages(
+    this.messages, {
+    this.hasMore = false,
+    this.sendError,
+    this.sendGate,
+  });
 
   final List<Message> messages;
   final bool hasMore;
 
+  /// 渡すと送信がこの例外で失敗する（通信断・時間切れの代わり）
+  final Object? sendError;
+
+  /// 渡すと、これが終わるまで送信の結果を返さない（送信中の画面を確かめる）
+  final Future<void>? sendGate;
+
   /// 送信されたメッセージの本文（テストで確かめる）
   static final List<String> sent = [];
+
+  /// 送信を試みたメッセージの id（失敗した試行も含む。テストで確かめる）
+  static final List<String> attemptedIds = [];
 
   @override
   Future<PaginatedMessagesState> build() async => PaginatedMessagesState(
@@ -70,13 +84,31 @@ class FakeMessages extends PaginatedMessages {
 
   @override
   Future<void> sendMessage({
+    required String id,
     required String content,
     List<String>? imageUrls,
     List<String>? tags,
     String? replyToMessageId,
     Map<String, dynamic>? metadata,
   }) async {
+    attemptedIds.add(id);
+    final gate = sendGate;
+    if (gate != null) await gate;
+    final error = sendError;
+    if (error != null) throw error;
     sent.add(content);
+  }
+
+  /// 編集の保存（[sendError] があれば同じく失敗する）
+  @override
+  Future<bool> editMessage({
+    required String messageId,
+    required String newContent,
+    List<String>? newTags,
+  }) async {
+    final error = sendError;
+    if (error != null) throw error;
+    return true;
   }
 }
 
@@ -117,6 +149,8 @@ List<Override> messageScreenOverrides({
   String trainerName = '田中トレーナー',
   bool aiEnabled = false,
   bool hasMore = false,
+  Object? sendError,
+  Future<void>? sendGate,
 }) {
   return [
     authNotifierProvider.overrideWith(() => FakeAuth()),
@@ -127,7 +161,12 @@ List<Override> messageScreenOverrides({
       () => switch (thread) {
         FakeThread.loading => NeverMessages(),
         FakeThread.error => FailingMessages(),
-        FakeThread.messages => FakeMessages(messages, hasMore: hasMore),
+        FakeThread.messages => FakeMessages(
+            messages,
+            hasMore: hasMore,
+            sendError: sendError,
+            sendGate: sendGate,
+          ),
       },
     ),
     aiFeaturesEnabledProvider.overrideWith((ref) async => aiEnabled),

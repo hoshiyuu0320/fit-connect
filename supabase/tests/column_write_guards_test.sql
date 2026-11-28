@@ -110,6 +110,10 @@
 --   F. messages 正規経路（回帰確認）
 --     f1  Mobile 送信の形（食事: 画像・タグ・同一会話への返信・metadata あり /
 --         ワークアウト完了: image_urls NULL・返信なし）→ 成功
+--     f1b Mobile 送信は端末で決めた UUID を id に付ける（送り直しを二重に登録しないため）:
+--         C が id を指定して INSERT → その id のまま保存（ガードは id を書き換えない）/
+--         同じ id の 2 回目の INSERT（送り直し）→ 23505（制約 messages_pkey）・行は 1 行で中身は 1 回目のまま /
+--         送った本人は id で読み直せる（アプリは 23505 + messages_pkey を「送信済み」として読み直す）
 --     f2  T → C（authenticated で送信）→ 成功
 --     f3  Mobile 編集の形（content / tags=NULL / is_edited=true /
 --         edited_at=オフセット無しの端末ローカル時刻）→ 1 行。edited_at は now() に強制
@@ -1550,6 +1554,99 @@ BEGIN
     RAISE EXCEPTION 'FAIL: f1 Mobile 送信（ワークアウト完了）の保存値が期待と異なる: %', to_jsonb(r);
   END IF;
   RAISE NOTICE 'OK: f1 Mobile 送信（ワークアウト完了・image_urls NULL）成功';
+END $$;
+
+-- -----------------------------------------------------------------------------
+-- ケース f1b: Mobile の送信は端末で決めた UUID を id に付ける（message_repository.dart sendMessage）
+--   応答の前に時間切れ・通信断になった送信も、サーバーには届いていることがある。アプリは同じ下書きを
+--   同じ id で送り直し、2 回目の INSERT が主キーの重複（23505 / messages_pkey）になったら
+--   「送信済み」とみなしてその行を読み直す。その前提を確かめる:
+--   - 顧客 C（authenticated）が id を指定して INSERT → その id のまま保存される（INSERT ガードは id を触らない）
+--   - 同じ id の 2 回目の INSERT → SQLSTATE 23505・CONSTRAINT_NAME messages_pkey・
+--     MESSAGE_TEXT に messages_pkey を含む（アプリはこの文字列で判定する）
+--   - 行は 1 行のままで、中身は 1 回目のまま（2 回目は何も書かない）
+--   - 送った本人は、その id の自分の行を読み直せる（RLS の SELECT。アプリの読み直しの条件は id + sender_id）
+-- -----------------------------------------------------------------------------
+\echo '--- case f1b: 顧客 C が端末で決めた id で送信でき、同じ id の送り直しは 23505（messages_pkey）になること'
+
+RESET ROLE;
+SET LOCAL request.jwt.claims = '{"sub":"bbbbbbbb-9922-0000-0000-00000000000b","role":"authenticated"}';
+SET LOCAL request.jwt.claim.sub = 'bbbbbbbb-9922-0000-0000-00000000000b';
+SET LOCAL ROLE authenticated;
+
+DO $$
+DECLARE
+  v_id         constant uuid := 'f1b0f1b0-9922-4000-8000-0000000000f1';
+  r            public.messages%ROWTYPE;
+  v_state      text;
+  v_constraint text;
+  v_msg        text;
+  v_raised     boolean := false;
+  v_count      int;
+BEGIN
+  -- 1 回目: 端末で決めた id のまま保存される
+  BEGIN
+    INSERT INTO public.messages (
+      id, sender_id, receiver_id, sender_type, receiver_type, content, tags, is_edited
+    ) VALUES (
+      v_id,
+      'bbbbbbbb-9922-0000-0000-00000000000b', 'aaaaaaaa-9922-0000-0000-00000000000a',
+      'client', 'trainer', '#体重 f1b 1回目', ARRAY['#体重'], false
+    ) RETURNING * INTO r;
+  EXCEPTION
+    WHEN OTHERS THEN
+      RAISE EXCEPTION 'FAIL: f1b 端末で決めた id の送信が拒否された SQLSTATE=% SQLERRM=%', SQLSTATE, SQLERRM;
+  END;
+  IF r.id IS DISTINCT FROM v_id THEN
+    RAISE EXCEPTION 'FAIL: f1b 端末で決めた id が保存されていない（保存された id=% / 送った id=%）', r.id, v_id;
+  END IF;
+  IF r.content IS DISTINCT FROM '#体重 f1b 1回目'
+     OR r.created_at IS DISTINCT FROM now()
+     OR r.read_at IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL: f1b 1 回目の保存値が期待と異なる: %', to_jsonb(r);
+  END IF;
+  RAISE NOTICE 'OK: f1b 端末で決めた id のまま保存された';
+
+  -- 2 回目: 同じ id の送り直しは主キーの重複で拒否される
+  BEGIN
+    INSERT INTO public.messages (
+      id, sender_id, receiver_id, sender_type, receiver_type, content, tags, is_edited
+    ) VALUES (
+      v_id,
+      'bbbbbbbb-9922-0000-0000-00000000000b', 'aaaaaaaa-9922-0000-0000-00000000000a',
+      'client', 'trainer', '#体重 f1b 送り直し', ARRAY['#体重'], false
+    );
+  EXCEPTION
+    WHEN OTHERS THEN
+      GET STACKED DIAGNOSTICS v_state      = RETURNED_SQLSTATE,
+                              v_constraint = CONSTRAINT_NAME,
+                              v_msg        = MESSAGE_TEXT;
+      v_raised := true;
+  END;
+  IF NOT v_raised THEN
+    RAISE EXCEPTION 'FAIL: f1b 同じ id の 2 回目の INSERT が通った（二重に登録された）';
+  END IF;
+  IF v_state IS DISTINCT FROM '23505'
+     OR v_constraint IS DISTINCT FROM 'messages_pkey'
+     OR v_msg NOT LIKE '%messages_pkey%' THEN
+    RAISE EXCEPTION 'FAIL: f1b 同じ id の 2 回目が期待と異なるエラー SQLSTATE=% CONSTRAINT_NAME=% SQLERRM=% （期待 23505 / messages_pkey）',
+      v_state, v_constraint, v_msg;
+  END IF;
+  RAISE NOTICE 'OK: f1b 同じ id の送り直しは 23505 / messages_pkey で拒否（%）', v_msg;
+
+  -- 送った本人は id で自分の行を読み直せる。行は 1 行のまま、中身は 1 回目のまま
+  SELECT count(*) INTO v_count
+    FROM public.messages
+   WHERE id = v_id
+     AND sender_id = 'bbbbbbbb-9922-0000-0000-00000000000b';
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'FAIL: f1b 送った本人から id の行が % 行見える（期待 1 行）', v_count;
+  END IF;
+  SELECT * INTO r FROM public.messages WHERE id = v_id;
+  IF r.content IS DISTINCT FROM '#体重 f1b 1回目' THEN
+    RAISE EXCEPTION 'FAIL: f1b 送り直しで中身が変わった（content=%）', r.content;
+  END IF;
+  RAISE NOTICE 'OK: f1b 送った本人が id で 1 行を読み直せる（中身は 1 回目のまま）';
 END $$;
 
 -- -----------------------------------------------------------------------------

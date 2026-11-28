@@ -25,6 +25,10 @@ class StorageService {
   /// 1メッセージあたりの最大画像数
   static const int maxImagesPerMessage = 3;
 
+  /// メッセージの写真 1 枚のアップロードを待つ上限。応答が無いまま待ち続けないよう、過ぎたら失敗として打ち切る
+  /// （送信は止め、入力エリアは本文と写真を残す）
+  static const Duration messageImageUploadTimeout = Duration(seconds: 60);
+
   /// カメラまたはギャラリーから画像を選択
   /// [source] - ImageSource.camera または ImageSource.gallery
   /// 戻り値: 選択された画像ファイル、キャンセルされた場合はnull
@@ -71,7 +75,8 @@ class StorageService {
   /// 画像をSupabase Storageにアップロード
   /// [file] - アップロードする画像ファイル
   /// [userId] - ユーザーID（フォルダ分けに使用）
-  /// 戻り値: バケット相対パス（表示時は署名URLに解決する）
+  /// 戻り値: バケット相対パス（表示時は署名URLに解決する）。
+  /// 失敗したとき・[messageImageUploadTimeout] を過ぎても終わらないときは null
   static Future<String?> uploadImage(File file, String userId) async {
     try {
       final fileName = '${_uuid.v4()}.jpg';
@@ -79,7 +84,8 @@ class StorageService {
 
       await SupabaseService.client.storage
           .from(bucketName)
-          .upload(filePath, file);
+          .upload(filePath, file)
+          .timeout(messageImageUploadTimeout);
 
       debugPrint('[StorageService] Uploaded: $filePath');
       return filePath;
@@ -89,22 +95,15 @@ class StorageService {
     }
   }
 
-  /// 複数の画像をアップロード
+  /// 複数の画像を並列にアップロード（1 枚ずつ [messageImageUploadTimeout] で打ち切る）
   /// [files] - アップロードする画像ファイルのリスト
   /// [userId] - ユーザーID
-  /// 戻り値: アップロードされた画像のバケット相対パスのリスト
-  static Future<List<String>> uploadImages(
+  /// 戻り値: [files] と同じ順のバケット相対パス。上がらなかった画像（失敗・時間切れ）は null。
+  /// 呼び出し側は 1 枚でも null なら送らないこと（写真を黙って落として送らないため）
+  static Future<List<String?>> uploadImages(
       List<File> files, String userId) async {
-    final List<String> paths = [];
-
-    for (final file in files) {
-      final path = await uploadImage(file, userId);
-      if (path != null) {
-        paths.add(path);
-      }
-    }
-
-    return paths;
+    if (files.isEmpty) return const [];
+    return Future.wait(files.map((file) => uploadImage(file, userId)));
   }
 
   /// AI 推定で利用する画像を Supabase Storage にアップロード（プレフィックス分離）

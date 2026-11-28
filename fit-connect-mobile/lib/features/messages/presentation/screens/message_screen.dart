@@ -137,43 +137,42 @@ class _MessageScreenState extends ConsumerState<MessageScreen> {
     });
   }
 
+  /// 編集の保存。保存できなかったら（通信断・時間切れなど）例外をそのまま投げる。
+  /// 知らせるのも編集中の本文を残すのも入力エリア（ChatInput）で、ここでは知らせない
   Future<void> _editMessage(String newContent) async {
-    if (_editingMessageId == null) return;
+    final messageId = _editingMessageId;
+    if (messageId == null) return;
 
     // タグを解析
     final newTags = parseMessageTags(newContent);
 
-    try {
-      final success =
-          await ref.read(paginatedMessagesProvider.notifier).editMessage(
-                messageId: _editingMessageId!,
-                newContent: newContent,
-                newTags: newTags,
-              );
+    final success =
+        await ref.read(paginatedMessagesProvider.notifier).editMessage(
+              messageId: messageId,
+              newContent: newContent,
+              newTags: newTags,
+            );
+    if (!mounted) return;
 
-      if (!success) {
-        // 編集期限切れ
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('編集可能な時間（5分）を過ぎました')),
-          );
-        }
-      }
-      _clearEditTarget();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('メッセージの編集に失敗しました: $e')),
-        );
-      }
+    if (!success) {
+      // 編集期限切れ（送れなかったのではないので、編集をやめる）
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('編集可能な時間（5分）を過ぎました')),
+      );
     }
+    _clearEditTarget();
   }
 
+  /// 入力エリアからの送信（編集中なら編集の保存）。
+  /// [messageId] は入力エリアが決めたメッセージの id（同じ下書きの送り直しでは同じ値）。
+  /// 送れなかったら例外をそのまま投げる。知らせるのも下書きを残すのも入力エリア（ChatInput）で、
+  /// ここでは知らせない（知らせが二重にならないように）
   Future<void> _handleSend(
       String text,
       List<String>? imageUrls,
       String? replyToId,
-      Map<String, dynamic>? metadata) async {
+      Map<String, dynamic>? metadata,
+      String messageId) async {
     if (text.trim().isEmpty && (imageUrls == null || imageUrls.isEmpty)) return;
 
     // 編集モードの場合
@@ -186,28 +185,22 @@ class _MessageScreenState extends ConsumerState<MessageScreen> {
     // Parse tags from message
     final tags = parseMessageTags(text);
 
-    try {
-      await ref.read(paginatedMessagesProvider.notifier).sendMessage(
-            content: text,
-            imageUrls: imageUrls,
-            tags: tags,
-            replyToMessageId: replyToId,
-            metadata: metadata,
-          );
-      // 記録のみ表示中にタグなしメッセージを送ったら「すべて」に戻す（送ったものが隠れないように）
-      if (tags == null || tags.isEmpty) {
-        ref
-            .read(messageFilterControllerProvider.notifier)
-            .setFilter(MessageFilter.all);
-      }
-      _clearReplyTarget();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('メッセージの送信に失敗しました: $e')),
+    await ref.read(paginatedMessagesProvider.notifier).sendMessage(
+          id: messageId,
+          content: text,
+          imageUrls: imageUrls,
+          tags: tags,
+          replyToMessageId: replyToId,
+          metadata: metadata,
         );
-      }
+    if (!mounted) return;
+    // 記録のみ表示中にタグなしメッセージを送ったら「すべて」に戻す（送ったものが隠れないように）
+    if (tags == null || tags.isEmpty) {
+      ref
+          .read(messageFilterControllerProvider.notifier)
+          .setFilter(MessageFilter.all);
     }
+    _clearReplyTarget();
   }
 
   @override
@@ -732,7 +725,7 @@ class _PreviewMessageScreen extends StatelessWidget {
           ),
         ),
         ChatInput(
-          onSend: (text, images, replyTo, metadata) async {},
+          onSend: (text, images, replyTo, metadata, messageId) async {},
           userId: 'user-123',
         ),
         // 下部ナビの分（参照値 93）

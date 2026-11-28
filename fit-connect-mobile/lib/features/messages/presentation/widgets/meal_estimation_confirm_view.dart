@@ -142,7 +142,11 @@ class _MealEstimationConfirmViewState extends State<MealEstimationConfirmView> {
         FormHeading(
           icon: LucideIcons.calculator,
           title: '推定結果を確認',
-          action: FcButton.back(label: '戻る', onPressed: widget.onBack),
+          // 送信中は戻らせない（戻ると推定と直した値が消え、送れなかったときに残せない）
+          action: FcButton.back(
+            label: '戻る',
+            onPressed: widget.isSending ? null : widget.onBack,
+          ),
         ),
 
         if (showApp) ...[
