@@ -1024,6 +1024,98 @@ void main() {
     });
   });
 
+  group('FcInlineNotice（文字をかなり大きくしたら、操作は本文の下）', () {
+    const message = '送信できませんでした。入力はそのまま残しています。通信の状態を確認して、もう一度お試しください。';
+    const width = 350.0;
+
+    Finder action(String label) => find
+        .ancestor(of: find.text(label), matching: find.byType(FcPressable))
+        .first;
+
+    Widget notice({VoidCallback? onAction}) => SizedBox(
+          width: width,
+          child: FcInlineNotice.error(
+            message: message,
+            actionLabel: '閉じる',
+            actionIcon: LucideIcons.x,
+            onAction: onAction ?? () {},
+          ),
+        );
+
+    for (final scale in [1.0, 1.35]) {
+      testWidgets('文字 $scale 倍: これまでどおり、操作は本文の右', (tester) async {
+        await pumpFc(tester, notice(), textScale: scale);
+        final text = tester.getRect(find.text(message));
+        final close = tester.getRect(action('閉じる'));
+        expect(close.left, greaterThanOrEqualTo(text.right));
+        expect(close.top, lessThan(text.bottom));
+        // 本文の右に操作の幅（間 8 + 操作 + 右の余白 8）を取る
+        expect(text.width, lessThan(width - 12 - 16 - 8 - 12));
+      });
+    }
+
+    // 2.76 = iOS の accessibility-extra-extra-large、3.12 = いちばん大きい文字
+    for (final scale in [2.0, 2.76, 3.12]) {
+      testWidgets('文字 $scale 倍: 操作は本文の下へ回り、本文は幅いっぱい。はみ出さず、押せる', (tester) async {
+        var taps = 0;
+        await pumpFc(
+          tester,
+          notice(onAction: () => taps++),
+          textScale: scale,
+          size: const Size(390, 2000),
+        );
+        expect(tester.takeException(), isNull);
+        final box = tester.getRect(find.byType(FcInlineNotice));
+        final text = tester.getRect(find.text(message));
+        final close = tester.getRect(action('閉じる'));
+        // 本文 = 幅 − 左の余白 12 − アイコン 16 − 間 8 − 右の余白 12（操作のぶんを取らない）
+        expect(text.width, closeTo(width - 12 - 16 - 8 - 12, 0.5));
+        expect(close.top, greaterThanOrEqualTo(text.bottom));
+        expect(close.bottom, lessThanOrEqualTo(box.bottom));
+        // 操作（× の字）の左端は本文の左端にそろう
+        expect(tester.getRect(find.byIcon(LucideIcons.x)).left,
+            closeTo(text.left, 0.5));
+        expect(close.height, greaterThanOrEqualTo(44));
+        await tester.tap(find.text('閉じる'));
+        expect(taps, 1);
+      });
+    }
+
+    testWidgets('文字最大・狭い幅でも、長い操作の文言は折り返してはみ出さない', (tester) async {
+      await pumpFc(
+        tester,
+        SizedBox(
+          width: 220,
+          child: FcInlineNotice.neutral(
+            message: '通知が許可されていません。',
+            actionLabel: '設定アプリを開く',
+            actionIcon: LucideIcons.settings,
+            onAction: () {},
+          ),
+        ),
+        textScale: 3.12,
+        size: const Size(390, 2000),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final brightness in Brightness.values) {
+      for (final scale in [1.0, 2.0, 3.12]) {
+        testWidgets('プレビュー（${brightness.name} / 文字 $scale 倍）が overflow しない',
+            (tester) async {
+          await pumpFc(
+            tester,
+            const FcNoticePreview(),
+            brightness: brightness,
+            textScale: scale,
+            scaffold: false,
+          );
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  });
+
   group('部品ギャラリー（文字拡大・ダーク）', () {
     for (final brightness in Brightness.values) {
       for (final scale in [1.0, 1.35]) {

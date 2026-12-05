@@ -19,7 +19,8 @@ void main() {
           children: [
             const Spacer(),
             ChatInput(
-              onSend: (text, imageUrls, replyToMessageId, metadata) async {},
+              onSend: (text, imageUrls, replyToMessageId, metadata,
+                  messageId) async {},
               userId: 'user-1',
               editingMessageId: editingMessageId,
               editingMessageContent: editingMessageContent,

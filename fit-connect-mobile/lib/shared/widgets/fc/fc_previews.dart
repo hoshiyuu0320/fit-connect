@@ -523,6 +523,39 @@ class _FcNavPreviewState extends State<FcNavPreview> {
   }
 }
 
+/// 操作つきの通知帯（[FcInlineNotice]）の並び。文字をかなり大きくしたとき（1.5 倍を超える）に、
+/// 操作が本文の右から本文の下へ回り、本文が幅を使うのを見る
+class FcNoticePreview extends StatelessWidget {
+  const FcNoticePreview({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: [
+            FcInlineNotice.warning(
+              message: 'HealthKitと同期できませんでした。取得済みの値を表示しています。',
+              actionLabel: '再試行',
+              onAction: () {},
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            FcInlineNotice.error(
+              message: '送信できませんでした。入力はそのまま残しています。通信の状態を確認して、もう一度お試しください。',
+              actionLabel: '閉じる',
+              actionIcon: LucideIcons.x,
+              onAction: () {},
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            const FcInlineNotice.neutral(message: '推定値は目安です。'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------
 // Previews
 // ---------------------------------------------
@@ -563,4 +596,24 @@ Widget previewFcBottomNavLargeText() => const FcPreviewApp(
       brightness: Brightness.light,
       textScale: 1.35,
       home: FcNavPreview(),
+    );
+
+@Preview(name: 'FcInlineNotice - 操作つき（操作は本文の右）')
+Widget previewFcInlineNoticeActions() => const FcPreviewApp(
+      brightness: Brightness.light,
+      home: FcNoticePreview(),
+    );
+
+@Preview(name: 'FcInlineNotice - 文字拡大 2.0（操作は本文の下）')
+Widget previewFcInlineNoticeLargeText() => const FcPreviewApp(
+      brightness: Brightness.light,
+      textScale: 2.0,
+      home: FcNoticePreview(),
+    );
+
+@Preview(name: 'FcInlineNotice - 文字最大 3.12・ダーク（操作は本文の下）')
+Widget previewFcInlineNoticeMaxTextDark() => const FcPreviewApp(
+      brightness: Brightness.dark,
+      textScale: 3.12,
+      home: FcNoticePreview(),
     );

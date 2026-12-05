@@ -23,6 +23,7 @@ import 'package:fit_connect_mobile/features/workout/providers/workout_provider.d
 import 'package:fit_connect_mobile/shared/utils/trainer_name.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
+import 'package:uuid/uuid.dart';
 
 /// プランタブ（今日のプラン・日付が過ぎたプラン・今後の予定・完了の報告）。
 ///
@@ -92,7 +93,9 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
           calories: calories,
         );
 
+        // id は端末で決める（MessageRepository.sendMessage の約束）。この報告は送り直さないので毎回新しい id
         await MessageRepository().sendMessage(
+          id: const Uuid().v4(),
           senderId: clientId,
           receiverId: trainerId,
           senderType: 'client',

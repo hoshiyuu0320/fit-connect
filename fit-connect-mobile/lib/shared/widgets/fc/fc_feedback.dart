@@ -245,7 +245,9 @@ enum FcNoticeKind {
 /// - アイコンと文言を併用し、色だけで伝えない。読み上げの live region
 /// - [actionLabel] と [onAction] で「再試行」を付けられる（更新アイコン 14 + ラベル・タッチ領域 44 以上・太さ 500）。
 ///   再試行以外の操作（「設定を開く」など）は [actionIcon] でアイコンを替える（null ならアイコンなし）
-/// - 文字拡大では折り返して縦に伸びる
+/// - 文字拡大では折り返して縦に伸びる。文字をかなり大きくしているとき（本文 13 の拡大後が
+///   [stackActionAboveFontSize] を超えるとき）は、操作を本文の右から本文の下へ回し、本文に幅を譲る
+///   （横に並べたままだと、本文が 1 行に数文字しか入らず、何行にも折り返す）。ふだんの大きさでは右のまま
 class FcInlineNotice extends StatelessWidget {
   const FcInlineNotice({
     super.key,
@@ -340,6 +342,10 @@ class FcInlineNotice extends StatelessWidget {
   /// 操作の前に置くアイコン（14）。既定は「再試行」の更新アイコン。null ならアイコンなし
   final IconData? actionIcon;
 
+  /// 本文（13）の拡大後の大きさがこれを超えたら、操作を本文の下へ回す（1.5 倍 = 19.5）。
+  /// 文字拡大 1.35 まではこれまでどおり本文の右
+  static const double stackActionAboveFontSize = 13 * 1.5;
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
@@ -369,6 +375,46 @@ class FcInlineNotice extends StatelessWidget {
     final hasAction = actionLabel != null && onAction != null;
     final textStyle =
         AppTextStyles.supplement(context).copyWith(color: foreground);
+    // 文字をかなり大きくしているときは、操作を本文の下へ回す（本文に幅を譲る）
+    final textScaler =
+        MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling;
+    final stackAction = hasAction &&
+        textScaler.scale(textStyle.fontSize ?? 13) > stackActionAboveFontSize;
+
+    Widget? action;
+    if (hasAction) {
+      final label = Text(
+        actionLabel!,
+        // 本文の下に回したときは、幅が足りなければ折り返す（はみ出さない）
+        softWrap: stackAction,
+        style: textStyle.copyWith(fontWeight: FontWeight.w500),
+      );
+      action = FcPressable(
+        onTap: onAction,
+        minSize: const Size.square(AppSizes.minTouch),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (actionIcon != null) ...[
+                ExcludeSemantics(
+                  child: Icon(
+                    actionIcon,
+                    size: 14,
+                    color: foreground,
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
+              if (stackAction) Flexible(child: label) else label,
+            ],
+          ),
+        ),
+      );
+    }
+
+    final messageText = Text(message, style: textStyle);
 
     return Semantics(
       container: true,
@@ -380,9 +426,11 @@ class FcInlineNotice extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.input),
         ),
         child: Padding(
-          // 操作ボタンは右へ 4 はみ出して（左右 4 の余白ぶん）、文字の右端を揃える
+          // 操作ボタンが右にあるときは、右へ 4 はみ出して（左右 4 の余白ぶん）、文字の右端を揃える
           padding: EdgeInsets.only(
-              left: AppSpacing.md, right: hasAction ? 8 : AppSpacing.md),
+            left: AppSpacing.md,
+            right: hasAction && !stackAction ? 8 : AppSpacing.md,
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -396,41 +444,32 @@ class FcInlineNotice extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
               ],
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Text(message, style: textStyle),
-                ),
-              ),
-              if (hasAction) ...[
-                const SizedBox(width: AppSpacing.sm),
-                FcPressable(
-                  onTap: onAction,
-                  minSize: const Size.square(AppSizes.minTouch),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (actionIcon != null) ...[
-                          ExcludeSemantics(
-                            child: Icon(
-                              actionIcon,
-                              size: 14,
-                              color: foreground,
-                            ),
+                child: stackAction
+                    // 本文の下に操作（操作の文字の左端を本文にそろえる。押せる範囲の内側の余白 4 ぶん左へ）
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: messageText,
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(height: 2),
+                          Transform.translate(
+                            offset: const Offset(-4, 0),
+                            child: action,
+                          ),
+                          const SizedBox(height: 4),
                         ],
-                        Text(
-                          actionLabel!,
-                          softWrap: false,
-                          style:
-                              textStyle.copyWith(fontWeight: FontWeight.w500),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: messageText,
+                      ),
+              ),
+              if (hasAction && !stackAction) ...[
+                const SizedBox(width: AppSpacing.sm),
+                action!,
               ],
             ],
           ),
