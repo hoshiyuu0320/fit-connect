@@ -13,8 +13,12 @@ class ExerciseRepository {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    var query =
-        _supabase.from('exercise_records').select().eq('client_id', clientId);
+    // 元のメッセージのタグと本文も embed する（FK は message_id → messages.id の 1 本）。
+    // 運動のタブは、これでワークアウトの完了報告から作られた記録を見分ける（[ExerciseRecord.sourceMessage]）
+    var query = _supabase
+        .from('exercise_records')
+        .select('*, messages(tags, content)')
+        .eq('client_id', clientId);
 
     // 期間フィルタを適用
     if (startDate != null || endDate != null) {

@@ -15,6 +15,7 @@ import 'package:fit_connect_mobile/features/exercise_records/presentation/widget
 import 'package:fit_connect_mobile/features/exercise_records/providers/exercise_records_provider.dart';
 import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/record_date_format.dart';
 import 'package:fit_connect_mobile/features/workout/models/workout_assignment_model.dart';
+import 'package:fit_connect_mobile/features/workout/presentation/workout_completion_message.dart';
 import 'package:fit_connect_mobile/features/workout/providers/workout_provider.dart';
 import 'package:fit_connect_mobile/shared/models/period_filter.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
@@ -147,6 +148,14 @@ enum _KindFilter {
   final ExerciseKind? kind;
 }
 
+/// ワークアウトの完了報告（メッセージ）から作られた運動の記録か。
+/// 元のメッセージ（[ExerciseRecord.sourceMessage]）で見分ける。手で付けた記録は元のメッセージが無いので false
+bool _isFromWorkoutCompletion(ExerciseRecord record) {
+  final message = record.sourceMessage;
+  return message != null &&
+      isWorkoutCompletionMessage(tags: message.tags, content: message.content);
+}
+
 // ============================================
 // 画面
 // ============================================
@@ -159,6 +168,9 @@ enum _KindFilter {
 /// - 運動の種類（9 種）は、筋トレ系・有酸素系にまとめて絞り込む（対応は [ExerciseKind]）。
 ///   どちらにも入らない種類（ヨガなど）は「すべて」のときだけ出る
 /// - 一覧・合計・カレンダーには、運動の記録に加えて完了したプランも含める（正本どおり）
+/// - ただし、ワークアウトの完了報告（メッセージ）から作られた運動の記録は出さない・数えない。
+///   完了するとアプリが割り当てを completed にしたうえで完了報告を送り、サーバーがそれを運動の記録にもするので、
+///   同じ 1 回がプランの完了と「その他」の 2 件になってしまうため（見分け方は [isWorkoutCompletionMessage]）
 /// - 合計は種類フィルタの影響を受けない（その期間のぜんぶ）。消費カロリーは入力があった分だけの合計で、
 ///   1 件も無ければ「未記録」
 /// - 枠（見出し・サブタブ）は記録タブ側。ここは 1 ページぶんの本文
@@ -240,9 +252,13 @@ class _ExerciseRecordScreenState extends ConsumerState<ExerciseRecordScreen> {
         ((recordsAsync.hasError && !recordsAsync.hasValue) ||
             (workoutsAsync.hasError && !workoutsAsync.hasValue));
 
+    // 完了報告から作られた運動の記録は、プランの完了（割り当て）と同じ 1 回なので除く。
+    // 一覧・合計・カレンダー・種類の絞り込みは、すべてこの activities から作る
     final List<_Activity>? activities = ready
         ? ([
-            ...recordsAsync.requireValue.map(_RecordActivity.new),
+            ...recordsAsync.requireValue
+                .where((record) => !_isFromWorkoutCompletion(record))
+                .map(_RecordActivity.new),
             ...workoutsAsync.requireValue.map(_PlanActivity.new),
           ]..sort((a, b) => b.at.compareTo(a.at)))
         : null;

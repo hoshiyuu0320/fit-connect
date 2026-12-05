@@ -3,6 +3,19 @@ import 'package:fit_connect_mobile/shared/utils/date_time_converter.dart';
 
 part 'exercise_record_model.g.dart';
 
+/// 運動の記録の元のメッセージ（`message_id` の先の `messages` の行のうち、タグと本文）。
+/// 取得で `messages(tags, content)` を embed したときだけ [ExerciseRecord.sourceMessage] に入る
+@JsonSerializable(createToJson: false)
+class ExerciseRecordSourceMessage {
+  final List<String>? tags;
+  final String? content;
+
+  const ExerciseRecordSourceMessage({this.tags, this.content});
+
+  factory ExerciseRecordSourceMessage.fromJson(Map<String, dynamic> json) =>
+      _$ExerciseRecordSourceMessageFromJson(json);
+}
+
 @JsonSerializable()
 class ExerciseRecord {
   final String id;
@@ -29,6 +42,13 @@ class ExerciseRecord {
   @JsonKey(name: 'updated_at')
   final DateTime updatedAt;
 
+  /// 元のメッセージ（タグと本文）。`messages(tags, content)` を embed して取得したときだけ入り、
+  /// 手で付けた記録・元のメッセージが読めない記録・embed しない取得では null。
+  /// 運動のタブが、ワークアウトの完了報告から作られた記録を見分けるのに使う。
+  /// `messages` は exercise_records の列ではないので、[toJson] には含めない
+  @JsonKey(name: 'messages', includeToJson: false)
+  final ExerciseRecordSourceMessage? sourceMessage;
+
   const ExerciseRecord({
     required this.id,
     required this.clientId,
@@ -43,6 +63,7 @@ class ExerciseRecord {
     this.messageId,
     required this.createdAt,
     required this.updatedAt,
+    this.sourceMessage,
   });
 
   factory ExerciseRecord.fromJson(Map<String, dynamic> json) =>
@@ -63,6 +84,7 @@ class ExerciseRecord {
     String? messageId,
     DateTime? createdAt,
     DateTime? updatedAt,
+    ExerciseRecordSourceMessage? sourceMessage,
   }) {
     return ExerciseRecord(
       id: id ?? this.id,
@@ -78,6 +100,7 @@ class ExerciseRecord {
       messageId: messageId ?? this.messageId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      sourceMessage: sourceMessage ?? this.sourceMessage,
     );
   }
 }
