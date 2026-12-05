@@ -16,7 +16,7 @@ class WeightRepository {
     // 期間フィルタを適用
     if (period != null && period != PeriodFilter.all) {
       final startDate = period.getStartDate();
-      query = query.gte('recorded_at', startDate.toIso8601String());
+      query = query.gte('recorded_at', startDate.toUtc().toIso8601String());
     }
 
     final response = await query.order('recorded_at', ascending: false);

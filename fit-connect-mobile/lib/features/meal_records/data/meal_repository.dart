@@ -26,7 +26,7 @@ class MealRepository {
       }
     } else if (period != null && period != PeriodFilter.all) {
       final periodStart = period.getStartDate();
-      query = query.gte('recorded_at', periodStart.toIso8601String());
+      query = query.gte('recorded_at', periodStart.toUtc().toIso8601String());
     }
 
     // 食事タイプフィルタを適用
@@ -48,8 +48,8 @@ class MealRepository {
         .from('meal_records')
         .select()
         .eq('client_id', clientId)
-        .gte('recorded_at', startDate.toIso8601String())
-        .lte('recorded_at', endDate.toIso8601String());
+        .gte('recorded_at', startDate.toUtc().toIso8601String())
+        .lte('recorded_at', endDate.toUtc().toIso8601String());
 
     final records =
         (response as List).map((json) => MealRecord.fromJson(json)).toList();
@@ -85,7 +85,8 @@ class MealRepository {
           'notes': notes,
           'images': images,
           'calories': calories,
-          'recorded_at': (recordedAt ?? DateTime.now()).toIso8601String(),
+          'recorded_at':
+              (recordedAt ?? DateTime.now()).toUtc().toIso8601String(),
           'source': 'manual',
         })
         .select()
@@ -109,7 +110,7 @@ class MealRepository {
     if (images != null) updateData['images'] = images;
     if (calories != null) updateData['calories'] = calories;
     if (recordedAt != null) {
-      updateData['recorded_at'] = recordedAt.toIso8601String();
+      updateData['recorded_at'] = recordedAt.toUtc().toIso8601String();
     }
 
     final response = await _supabase
@@ -130,15 +131,16 @@ class MealRepository {
   /// 今日の食事記録数を取得
   Future<int> getTodayMealCount(String clientId) async {
     final today = DateTime.now();
+    // 今日 = [今日 0:00, 明日 0:00)（端末のローカル）。recorded_at とは時差付きの UTC で比べる
     final startOfDay = DateTime(today.year, today.month, today.day);
-    final endOfDay = startOfDay.add(const Duration(days: 1));
+    final endOfDay = DateTime(today.year, today.month, today.day + 1);
 
     final response = await _supabase
         .from('meal_records')
         .select('id')
         .eq('client_id', clientId)
-        .gte('recorded_at', startOfDay.toIso8601String())
-        .lt('recorded_at', endOfDay.toIso8601String());
+        .gte('recorded_at', startOfDay.toUtc().toIso8601String())
+        .lt('recorded_at', endOfDay.toUtc().toIso8601String());
 
     return (response as List).length;
   }

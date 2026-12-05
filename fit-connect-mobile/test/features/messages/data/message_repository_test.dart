@@ -238,5 +238,35 @@ void main() {
       );
       expect(server.requests.map((r) => r.path), [_canEditPath]);
     });
+
+    test('編集できるとき: 本文と、edited_at（今の時刻・時差付きの UTC）を書く', () async {
+      // edited_at は timestamptz。時差の無い文字列は UTC として読まれ、日本の端末では 9 時間先になる
+      // （DB の書き込みガードは本文が変わると now() で上書きするが、送る値も時差付きの UTC にそろえる）
+      server
+        ..respond(_canEditPath, true)
+        ..respond(_messagesPath, _row(content: '訂正'), method: 'PATCH');
+
+      final before = DateTime.now();
+      final edited = await repository.editMessage(
+        messageId: _messageId,
+        newContent: '訂正',
+      );
+      final after = DateTime.now();
+
+      expect(edited, isNotNull);
+      expect(server.requests.map((r) => r.method), ['POST', 'PATCH']);
+      final update = server.requests[1];
+      expect(update.path, _messagesPath);
+      expect(update.query['id'], 'eq.$_messageId');
+      final body = update.body! as Map<String, dynamic>;
+      expect(body['content'], '訂正');
+      expect(body['is_edited'], true);
+      final sent = body['edited_at'] as String;
+      // Z の無い文字列は、Dart では端末のローカル時刻として読めてしまうので、Z を先に確かめる
+      expect(sent, endsWith('Z'));
+      final sentAt = DateTime.parse(sent);
+      expect(sentAt.isBefore(before), isFalse);
+      expect(sentAt.isAfter(after), isFalse);
+    });
   });
 }

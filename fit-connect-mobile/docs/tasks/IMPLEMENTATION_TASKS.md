@@ -228,7 +228,7 @@
 - 変更後: `flutter analyze lib test` 59 件（error 0・warning 0。すべて info）、`flutter test` 1266 件すべて成功
 
 **未対応・別タスクの候補**:
-1. 食事・運動のリポジトリの期間境界が JST で 9 時間ずれる（`getMealRecordCounts`・`getWeeklyExerciseData` などが `toIso8601String()`〈Z なし〉で問い合わせている）。データ層なので別タスク
+1. 食事・運動のリポジトリの期間境界が JST で 9 時間ずれる（`getMealRecordCounts`・`getWeeklyExerciseData` などが `toIso8601String()`〈Z なし〉で問い合わせている）。データ層なので別タスク → フェーズ8.10 で対応（2026-12-05、ブランチ `fix/records-date-range`。体重・目標・メッセージの編集の時刻も合わせて直した。横断のタスク表を参照）
 2. ホームの「運動 N日」は記録件数（`weeklyExerciseCountProvider`）で、同じ日に複数記録するとずれる
 3. ホーム用の軽量な「最新のトレーナーのコメント」provider を新設した（`lib/features/home/providers/latest_trainer_comment_provider.dart`）。メッセージ画面側の provider とは別
 4. アカウント削除の最終確認ダイアログの `isDeleting` が、ダイアログの `builder` 内の変数になっている
