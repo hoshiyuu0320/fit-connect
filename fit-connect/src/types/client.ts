@@ -69,6 +69,16 @@ export type ExerciseRecord = {
   calories: number | null
   memo: string | null
   recorded_at: string
+  // 元のメッセージ。getExerciseRecords に withSourceMessage: true を渡したときだけ入る。
+  // 手で付けた記録（message_id が無い）・元のメッセージを読めない記録では null。
+  // 運動タブが、ワークアウトの完了報告から作られた記録を見分けるのに使う（@/lib/workout/exerciseTabRecords）
+  source_message?: ExerciseRecordSourceMessage | null
+}
+
+// 運動記録の元のメッセージ（message_id の先の messages の行のうち、タグと本文）
+export type ExerciseRecordSourceMessage = {
+  tags: string[] | null
+  content: string | null
 }
 
 // 睡眠記録
@@ -356,6 +366,7 @@ export type GetExerciseRecordsParams = {
   clientId: string
   limit?: number      // 取得件数（デフォルト: 20）
   offset?: number     // オフセット（デフォルト: 0）
+  withSourceMessage?: boolean  // 元のメッセージ（タグと本文）も embed する（デフォルト: false）
 }
 
 // 運動記録取得結果
