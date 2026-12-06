@@ -14,10 +14,15 @@ import 'exercise_kind.dart';
 ///   筋トレ・有酸素のどちらでもない種類（ヨガなど）は activity のアイコンに種類の名前
 /// - 題名（17 / 500）と、任意のノート（16）、補足（「消費 320 kcal · メッセージから」）。
 ///   組み立ては [exerciseRecordTitle] / [exerciseRecordNote] / [exerciseRecordMeta]
+/// - [onTap] を渡すと押せる（日時の右に矢印。読み上げは [exerciseRecordEditLabel]）。
+///   渡すのは直接記録した記録（`source == 'manual'`）だけ（運動のタブが決める）
 class ExerciseRecordCard extends StatelessWidget {
-  const ExerciseRecordCard({super.key, required this.record});
+  const ExerciseRecordCard({super.key, required this.record, this.onTap});
 
   final ExerciseRecord record;
+
+  /// 押したとき（直接記録した記録の編集のシートを開く）。null なら押せない
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -29,8 +34,23 @@ class ExerciseRecordCard extends StatelessWidget {
       title: exerciseRecordTitle(record),
       note: exerciseRecordNote(record),
       meta: exerciseRecordMeta(record),
+      onTap: onTap,
+      semanticLabel: onTap == null ? null : exerciseRecordEditLabel(record),
     );
   }
+}
+
+/// 押せる（編集できる）カードの読み上げ。見出し・日時・題名・ノート・補足をまとめ、押すと編集できることを添える。
+/// 例:「筋トレ、12月5日（金）19:30、スクワット 3セット、消費 200 kcal。編集する」
+String exerciseRecordEditLabel(ExerciseRecord record) {
+  final parts = [
+    exerciseRecordKindLabel(record),
+    recordDateTimeLabel(record.recordedAt),
+    exerciseRecordTitle(record),
+    exerciseRecordNote(record),
+    exerciseRecordMeta(record),
+  ].whereType<String>().join('、');
+  return '$parts。編集する';
 }
 
 /// 見出しの種別。筋トレ・有酸素はまとめた名前、どちらでもない種類は種類の名前（ヨガなど）
@@ -153,9 +173,11 @@ Widget _previewRecords() {
         record: _record('2', 'strength_training', now, memo: 'プランク 1分 × 3セット'),
       ),
       const SizedBox(height: 16),
+      // 直接記録（manual）は押せる（日時の右に矢印）
       ExerciseRecordCard(
         record: _record('3', 'yoga', now,
             duration: 45, memo: '朝のストレッチを中心に', source: 'manual'),
+        onTap: () {},
       ),
     ],
   );

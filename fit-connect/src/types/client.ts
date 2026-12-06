@@ -39,6 +39,7 @@ export type WeightRecord = {
   weight: number
   notes: string | null
   recorded_at: string
+  source?: 'manual' | 'message' | 'healthkit'  // 記録の入口（message のみメモ先頭の数値を表示から除く）
   image_urls?: string[] | null  // message-photos バケットのパス（レガシー行はフルURL共存）
 }
 

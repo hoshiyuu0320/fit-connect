@@ -14,6 +14,9 @@ import 'package:fit_connect_mobile/features/exercise_records/presentation/widget
 import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_week_calendar.dart';
 import 'package:fit_connect_mobile/features/exercise_records/providers/exercise_records_provider.dart';
 import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/record_date_format.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/exercise_record_sheet.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_entry_button.dart';
 import 'package:fit_connect_mobile/features/workout/models/workout_assignment_model.dart';
 import 'package:fit_connect_mobile/features/workout/presentation/workout_completion_message.dart';
 import 'package:fit_connect_mobile/features/workout/providers/workout_provider.dart';
@@ -40,7 +43,8 @@ sealed class _Activity {
   /// 消費カロリー（入力が無ければ null）
   double? get calories;
 
-  Widget buildCard();
+  /// 一覧のカード。[onEditRecord] は直接記録した運動の記録を押したとき（編集のシートを開く）
+  Widget buildCard({ValueChanged<ExerciseRecord>? onEditRecord});
 }
 
 class _RecordActivity extends _Activity {
@@ -60,8 +64,16 @@ class _RecordActivity extends _Activity {
   @override
   double? get calories => record.calories;
 
+  /// 直接記録した記録（`source == 'manual'`）だけ押せる。メッセージから入った記録は押せない
   @override
-  Widget buildCard() => ExerciseRecordCard(key: ValueKey(id), record: record);
+  Widget buildCard({ValueChanged<ExerciseRecord>? onEditRecord}) =>
+      ExerciseRecordCard(
+        key: ValueKey(id),
+        record: record,
+        onTap: onEditRecord != null && record.source == 'manual'
+            ? () => onEditRecord(record)
+            : null,
+      );
 }
 
 class _PlanActivity extends _Activity {
@@ -81,8 +93,9 @@ class _PlanActivity extends _Activity {
   @override
   double? get calories => assignment.calories?.toDouble();
 
+  /// プランの完了は押せない（運動の記録ではないので、記録のシートでは直せない）
   @override
-  Widget buildCard() =>
+  Widget buildCard({ValueChanged<ExerciseRecord>? onEditRecord}) =>
       CompletedWorkoutCard(key: ValueKey(id), assignment: assignment);
 }
 
@@ -162,8 +175,8 @@ bool _isFromWorkoutCompletion(ExerciseRecord record) {
 
 /// 記録タブの「運動」。正本は `record-screens.js` の `ExerciseTab`。
 ///
-/// 上から: 期間の切り替え（今週 / 今月 / 全期間）→ 種類フィルタ（すべて / 筋トレ / 有酸素）→
-/// 今週（または今月）のカレンダー → 合計 → 「記録一覧」→ 運動のカード。
+/// 上から: 「運動を記録」（記録のシートを開く）→ 期間の切り替え（今週 / 今月 / 全期間）→
+/// 種類フィルタ（すべて / 筋トレ / 有酸素）→ 今週（または今月）のカレンダー → 合計 → 「記録一覧」→ 運動のカード。
 ///
 /// - 運動の種類（9 種）は、筋トレ系・有酸素系にまとめて絞り込む（対応は [ExerciseKind]）。
 ///   どちらにも入らない種類（ヨガなど）は「すべて」のときだけ出る
@@ -173,13 +186,12 @@ bool _isFromWorkoutCompletion(ExerciseRecord record) {
 ///   同じ 1 回がプランの完了と「その他」の 2 件になってしまうため（見分け方は [isWorkoutCompletionMessage]）
 /// - 合計は種類フィルタの影響を受けない（その期間のぜんぶ）。消費カロリーは入力があった分だけの合計で、
 ///   1 件も無ければ「未記録」
+/// - 運動の記録は、このタブの記録のシート（直接記録）・メッセージ（#運動）から入る。直接記録した記録
+///   （`source == 'manual'`）のカードだけを押せ、押すと編集のシート（値・日時を直す・削除する）が開く。
+///   メッセージから入った記録（「メッセージから」と小さく出す）とプランの完了は押せない
 /// - 枠（見出し・サブタブ）は記録タブ側。ここは 1 ページぶんの本文
 class ExerciseRecordScreen extends ConsumerStatefulWidget {
-  /// 記録がまだ無いときの「メッセージから記録する」を押したとき（メッセージタブへ移る）。
-  /// null なら入口は出さず、文言だけ
-  final VoidCallback? onOpenMessages;
-
-  const ExerciseRecordScreen({super.key, this.onOpenMessages});
+  const ExerciseRecordScreen({super.key});
 
   @override
   ConsumerState<ExerciseRecordScreen> createState() =>
@@ -223,6 +235,13 @@ class _ExerciseRecordScreenState extends ConsumerState<ExerciseRecordScreen> {
     ref.invalidate(exerciseRecordsProvider);
     ref.invalidate(completedWorkoutAssignmentsProvider);
   }
+
+  /// 運動の記録のシート（作成）を開く。保存のあとの読み直しは service が行う
+  void _openCreateSheet() => showExerciseRecordSheet(context);
+
+  /// 直接記録した [record] の編集のシートを開く
+  void _openEditSheet(ExerciseRecord record) =>
+      showExerciseRecordSheet(context, editing: record);
 
   @override
   Widget build(BuildContext context) {
@@ -271,6 +290,10 @@ class _ExerciseRecordScreenState extends ConsumerState<ExerciseRecordScreen> {
             : activities.where((a) => a.kind == kind).toList());
 
     final header = <Widget>[
+      RecordEntryButton(
+        kind: RecordKind.exercise,
+        onPressed: _openCreateSheet,
+      ),
       FcSegmentedControl<PeriodFilter>(
         items: [
           for (final period in _periods)
@@ -380,18 +403,17 @@ class _ExerciseRecordScreenState extends ConsumerState<ExerciseRecordScreen> {
               )
             : FcStateMessage.empty(
                 title: 'まだ記録がありません',
-                message: 'メッセージで「#運動 ランニング 5km 30分」のように送ると、'
-                    'ここに記録が並びます。',
-                actionLabel:
-                    widget.onOpenMessages == null ? null : 'メッセージから記録する',
-                actionIcon: LucideIcons.messageCircle,
-                onAction: widget.onOpenMessages,
+                message: '運動を記録すると、ここに記録が並びます。',
+                actionLabel: '記録する',
+                actionIcon: LucideIcons.plus,
+                onAction: _openCreateSheet,
               ),
       );
     }
     return _ListBody(
       count: shown.length,
-      builder: (context, index) => shown[index].buildCard(),
+      builder: (context, index) =>
+          shown[index].buildCard(onEditRecord: _openEditSheet),
     );
   }
 }
@@ -534,6 +556,7 @@ class _ExerciseCardSkeleton extends StatelessWidget {
 
 // ExerciseRecordScreen は Riverpod のプロバイダーを使うので、プレビューは同じ部品を
 // 静的なデータで並べたもの（`_ExerciseRecordList` は画面と共通）。
+// 一覧は、メッセージから入った記録（押せない）と直接記録した記録（押せる。日時の右に矢印）を混ぜる。
 
 Widget _previewApp(Brightness brightness, double textScale, Widget child) {
   return MaterialApp(
@@ -563,6 +586,7 @@ Widget _previewScreen({
       DateTime(weekStart.year, weekStart.month, weekStart.day + i);
 
   final header = <Widget>[
+    RecordEntryButton(kind: RecordKind.exercise, onPressed: () {}),
     FcSegmentedControl<PeriodFilter>(
       items: const [
         FcSegmentedItem(value: PeriodFilter.week, label: '今週'),
@@ -607,7 +631,7 @@ Widget _previewScreen({
                   total: 3,
                   strength: 2,
                   cardio: 1,
-                  calories: 600,
+                  calories: 520,
                   calorieEntries: 2,
                 ),
       rangeLabel: recordWeekRangeLabel(weekStart),
@@ -623,10 +647,9 @@ Widget _previewScreen({
     body = _ListBody.single(
       FcStateMessage.empty(
         title: 'まだ記録がありません',
-        message: 'メッセージで「#運動 ランニング 5km 30分」のように送ると、'
-            'ここに記録が並びます。',
-        actionLabel: 'メッセージから記録する',
-        actionIcon: LucideIcons.messageCircle,
+        message: '運動を記録すると、ここに記録が並びます。',
+        actionLabel: '記録する',
+        actionIcon: LucideIcons.plus,
         onAction: () {},
       ),
     );
@@ -644,6 +667,19 @@ Widget _previewScreen({
         createdAt: now,
         updatedAt: now,
       ),
+      // 直接記録（押せる）
+      ExerciseRecord(
+        id: '3',
+        clientId: 'client-1',
+        exerciseType: 'strength_training',
+        memo: 'スクワット 3セット',
+        duration: 20,
+        calories: 200,
+        recordedAt: DateTime(day(2).year, day(2).month, day(2).day, 20),
+        source: 'manual',
+        createdAt: now,
+        updatedAt: now,
+      ),
       ExerciseRecord(
         id: '2',
         clientId: 'client-1',
@@ -657,7 +693,8 @@ Widget _previewScreen({
     ];
     body = _ListBody(
       count: records.length,
-      builder: (_, i) => ExerciseRecordCard(record: records[i]),
+      builder: (_, i) =>
+          _RecordActivity(records[i]).buildCard(onEditRecord: (_) {}),
     );
   }
 

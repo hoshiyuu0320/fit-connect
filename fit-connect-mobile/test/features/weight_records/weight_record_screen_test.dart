@@ -6,17 +6,73 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import 'package:fit_connect_mobile/core/theme/app_colors.dart';
+import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/weight_record_sheet.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_entry_button.dart';
+import 'package:fit_connect_mobile/features/quick_record/providers/record_write_service.dart';
 import 'package:fit_connect_mobile/features/weight_records/models/weight_record_model.dart';
 import 'package:fit_connect_mobile/features/weight_records/presentation/screens/weight_record_screen.dart';
 import 'package:fit_connect_mobile/shared/models/period_filter.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
 
+import '../quick_record/fakes.dart';
 import '../records_overview/records_test_fixtures.dart';
 
 /// 指標（ラベルつき）。ラベルと値で探す
 Finder _stat(String label, String value) => find.byWidgetPredicate(
       (w) => w is FcStat && w.label == label && w.value == value,
     );
+
+/// 記録のシートが使うプロバイダー（書き込みは [service] に、担当トレーナーはいる）
+List<Override> _sheetOverrides(FakeRecordWriteService service) => [
+      recordWriteServiceProvider.overrideWithValue(service),
+      currentTrainerIdProvider.overrideWithValue('trainer-1'),
+    ];
+
+Finder get _sheet => find.byType(WeightRecordSheet);
+
+/// シートの入力欄（見出しで探す）
+Finder _sheetField(String label) => find.descendant(
+      of: find.byWidgetPredicate((w) => w is FcTextField && w.label == label),
+      matching: find.byType(TextField),
+    );
+
+String _textOf(WidgetTester tester, Finder field) =>
+    tester.widget<TextField>(field).controller!.text;
+
+/// 直接記録（manual）・メッセージ・ヘルスケアを混ぜた記録（新しい順）。
+/// 日時はどれも昨日より前（いつテストを流しても今より前で、編集で日時を変えられる範囲の中）
+List<WeightRecord> _mixedRecords(DateTime today) {
+  WeightRecord row(
+    String id,
+    int ago,
+    int hour,
+    int minute,
+    double weight,
+    String source, [
+    String? notes,
+  ]) {
+    final at = DateTime(today.year, today.month, today.day - ago, hour, minute);
+    return WeightRecord(
+      id: id,
+      clientId: 'client-1',
+      weight: weight,
+      notes: notes,
+      recordedAt: at,
+      source: source,
+      createdAt: at,
+      updatedAt: at,
+    );
+  }
+
+  return [
+    row('weight-manual-1', 1, 7, 30, 61.1, 'manual', 'ひとこと'),
+    row('weight-message-1', 2, 7, 25, 62.3, 'message'),
+    row('weight-healthkit-1', 3, 7, 40, 62.2, 'healthkit'),
+    row('weight-manual-2', 4, 7, 35, 62.0, 'manual'),
+  ];
+}
 
 void main() {
   final today = dateOnly(DateTime.now());
@@ -320,53 +376,61 @@ void main() {
       expect(find.text('今週'), findsOneWidget);
     });
 
-    group('記録なしの「メッセージから記録する」', () {
-      testWidgets('コールバックがあれば入口が出て、押すと呼ばれる', (tester) async {
-        var opened = 0;
-        await pumpRecordsPage(
-          tester,
-          WeightRecordScreen(onOpenMessages: () => opened++),
-          overrides: recordsOverrides(goal: sampleGoal()),
-        );
-
-        expect(find.text('メッセージから記録する'), findsOneWidget);
-        expect(find.byIcon(LucideIcons.messageCircle), findsOneWidget);
-
-        await tester.tap(find.text('メッセージから記録する'));
-        await tester.pump();
-        expect(opened, 1);
-      });
-
-      testWidgets('コールバックが null なら入口は出さず、文言だけ', (tester) async {
+    group('記録なしの「記録する」', () {
+      testWidgets('説明は「体重を記録すると、ここに推移が表示されます。」。「記録する」で作成のシートが開く',
+          (tester) async {
         await pumpRecordsPage(
           tester,
           const WeightRecordScreen(),
-          overrides: recordsOverrides(goal: sampleGoal()),
+          overrides: [
+            ...recordsOverrides(goal: sampleGoal()),
+            ..._sheetOverrides(FakeRecordWriteService()),
+          ],
         );
+
         expect(find.text('まだ記録がありません'), findsOneWidget);
+        expect(find.text('体重を記録すると、ここに推移が表示されます。'), findsOneWidget);
+        // メッセージへの入口とタグの書き方の案内は無くした
         expect(find.text('メッセージから記録する'), findsNothing);
         expect(find.byIcon(LucideIcons.messageCircle), findsNothing);
+        expect(find.textContaining('#体重'), findsNothing);
+        // 上の「体重を記録」も出ている
+        expect(find.byType(RecordEntryButton), findsOneWidget);
+
+        final action = find.descendant(
+          of: find.byType(FcStateMessage),
+          matching: find.text('記録する'),
+        );
+        expect(action, findsOneWidget);
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+
+        expect(_sheet, findsOneWidget);
+        expect(tester.widget<WeightRecordSheet>(_sheet).editing, isNull);
       });
 
-      testWidgets('記録があるとき（この期間だけ無いときも）は入口を出さない', (tester) async {
-        await pumpRecordsPage(
-          tester,
-          WeightRecordScreen(onOpenMessages: () {}),
-          overrides: normalOverrides(),
-        );
-        expect(find.text('メッセージから記録する'), findsNothing);
-
-        await pumpRecordsPage(
-          tester,
-          WeightRecordScreen(onOpenMessages: () {}),
-          overrides: recordsOverrides(
-            recordsFor: (_) => const [],
-            latest: () async => sampleWeights(today).first,
-            goal: sampleGoal(),
-          ),
-        );
-        expect(find.text('メッセージから記録する'), findsNothing);
-      });
+      for (final (name, overrides) in <(String, List<Override> Function())>[
+        ('記録がある', () => normalOverrides()),
+        (
+          'この期間だけ記録が無い',
+          () => recordsOverrides(
+                recordsFor: (_) => const [],
+                latest: () async => sampleWeights(today).first,
+                goal: sampleGoal(),
+              ),
+        ),
+      ]) {
+        testWidgets('$nameときは「記録する」を出さない', (tester) async {
+          await pumpRecordsPage(
+            tester,
+            const WeightRecordScreen(),
+            overrides: overrides(),
+          );
+          expect(find.text('まだ記録がありません'), findsNothing);
+          expect(find.text('記録する'), findsNothing);
+          expect(find.text('メッセージから記録する'), findsNothing);
+        });
+      }
     });
 
     testWidgets('読込中は配置を保つスケルトン（0.0 kg を出さない）', (tester) async {
@@ -649,5 +713,257 @@ void main() {
       expect(tester.getTopLeft(card).dx, 20);
       expect(tester.getSize(card).width, 350);
     });
+  });
+
+  group('「体重を記録」（入口）', () {
+    testWidgets('期間の切り替えの上に、横幅いっぱいの「体重を記録」。押すと作成のシートが開く', (tester) async {
+      await pumpRecordsPage(
+        tester,
+        const WeightRecordScreen(),
+        overrides: [
+          ...normalOverrides(),
+          ..._sheetOverrides(FakeRecordWriteService()),
+        ],
+      );
+
+      final entry = find.byType(RecordEntryButton);
+      expect(entry, findsOneWidget);
+      expect(tester.widget<RecordEntryButton>(entry).kind, RecordKind.weight);
+      expect(
+        find.descendant(of: entry, matching: find.text('体重を記録')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: entry, matching: find.byIcon(LucideIcons.plus)),
+        findsOneWidget,
+      );
+      final rect = tester.getRect(entry);
+      expect(rect.bottom, lessThan(tester.getRect(find.text('今週')).top));
+      expect(rect.left, 20);
+      expect(rect.width, 350);
+      expect(rect.height, greaterThanOrEqualTo(44));
+
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+
+      expect(_sheet, findsOneWidget);
+      expect(tester.widget<WeightRecordSheet>(_sheet).editing, isNull);
+      expect(find.text('記録する'), findsOneWidget);
+    });
+
+    testWidgets('シートで記録すると、閉じてタブに「記録しました」', (tester) async {
+      final service = FakeRecordWriteService();
+      await pumpRecordsPage(
+        tester,
+        const WeightRecordScreen(),
+        overrides: [...normalOverrides(), ..._sheetOverrides(service)],
+      );
+
+      await tester.tap(find.byType(RecordEntryButton));
+      await tester.pumpAndSettle();
+      await tester.enterText(_sheetField('体重'), '62.6');
+      await tester.tap(find.text('記録する'));
+      await tester.pumpAndSettle();
+
+      final call = service.createWeightCalls.single;
+      expect(call.draft, WeightDraft(weightKg: 62.6));
+      expect(call.recordedAt, isNull);
+      expect(_sheet, findsNothing);
+      expect(find.text('記録しました'), findsOneWidget);
+    });
+  });
+
+  group('最近の記録（直接記録した行だけ編集できる）', () {
+    DateTime daysAgo(int n) => DateTime(today.year, today.month, today.day - n);
+
+    /// 行の日時の文字（`12月5日（金）7:30`）
+    String rowTitle(int ago, String time) =>
+        '${expectedJpDate(daysAgo(ago))}$time';
+
+    FcListRow rowOf(WidgetTester tester, String title) =>
+        tester.widget<FcListRow>(
+          find.ancestor(of: find.text(title), matching: find.byType(FcListRow)),
+        );
+
+    Future<FakeRecordWriteService> pumpMixed(
+      WidgetTester tester, {
+      List<WeightRecord>? records,
+    }) async {
+      final service = FakeRecordWriteService();
+      await pumpRecordsPage(
+        tester,
+        const WeightRecordScreen(),
+        overrides: [
+          ...recordsOverrides(
+            records: records ?? _mixedRecords(today),
+            goal: sampleGoal(),
+          ),
+          ..._sheetOverrides(service),
+        ],
+        size: const Size(390, 2400),
+      );
+      return service;
+    }
+
+    testWidgets('直接記録した行だけ押せて矢印が出る。メッセージ・ヘルスケアの行は押せず、出どころを小さく出す',
+        (tester) async {
+      await pumpMixed(tester);
+
+      // 直接記録（ひとことあり）: 押せる。補足はひとことだけ（「手入力」は出さない）
+      final manual = rowOf(tester, rowTitle(1, '7:30'));
+      expect(manual.onTap, isNotNull);
+      expect(manual.caption, 'ひとこと');
+      // 直接記録（ひとことなし）: 押せる。補足なし
+      final manualPlain = rowOf(tester, rowTitle(4, '7:35'));
+      expect(manualPlain.onTap, isNotNull);
+      expect(manualPlain.caption, isNull);
+      // メッセージ・ヘルスケア: 押せない。出どころを小さく
+      final message = rowOf(tester, rowTitle(2, '7:25'));
+      expect(message.onTap, isNull);
+      expect(message.caption, 'メッセージから');
+      final healthkit = rowOf(tester, rowTitle(3, '7:40'));
+      expect(healthkit.onTap, isNull);
+      expect(healthkit.caption, 'ヘルスケアから');
+
+      expect(find.textContaining('手入力'), findsNothing);
+      // 矢印は押せる 2 行だけ
+      expect(
+        find.descendant(
+          of: find.byType(FcRowsCard),
+          matching: find.byIcon(LucideIcons.chevronRight),
+        ),
+        findsNWidgets(2),
+      );
+      // 押せる行のタッチ領域は 44 以上
+      final size = tester.getSize(
+        find.ancestor(
+          of: find.text(rowTitle(1, '7:30')),
+          matching: find.byType(FcPressable),
+        ),
+      );
+      expect(size.height, greaterThanOrEqualTo(44));
+    });
+
+    testWidgets('押せる行の読み上げは「日時、体重、ひとこと。編集する」のボタン。押せない行は「編集する」を読まない',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpMixed(tester);
+
+      final label = '${rowTitle(1, '7:30')}、61.1 kg、ひとこと。編集する';
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(label)),
+        isSemantics(label: label, isButton: true, hasTapAction: true),
+      );
+      expect(
+        find.bySemanticsLabel('${rowTitle(4, '7:35')}、62.0 kg。編集する'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp('編集する')), findsNWidgets(2));
+      // メッセージの行は日時と出どころをまとめて読む（押せない）
+      expect(
+        find.bySemanticsLabel(
+          RegExp(
+            '^${RegExp.escape(rowTitle(2, '7:25'))}.*メッセージから',
+            dotAll: true,
+          ),
+        ),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('直接記録した行を押すと「体重の記録を編集」が開き、元の値が入っている。保存で閉じて「保存しました」',
+        (tester) async {
+      final records = _mixedRecords(today);
+      final service = await pumpMixed(tester, records: records);
+
+      await tester.tap(find.text(rowTitle(1, '7:30')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('体重の記録を編集'), findsOneWidget);
+      expect(
+          tester.widget<WeightRecordSheet>(_sheet).editing, same(records[0]));
+      expect(_textOf(tester, _sheetField('体重')), '61.1');
+      expect(_textOf(tester, _sheetField('ひとこと')), 'ひとこと');
+      expect(find.text('この記録を削除'), findsOneWidget);
+
+      await tester.enterText(_sheetField('体重'), '61.3');
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+
+      final call = service.updateWeightCalls.single;
+      expect(call.original, same(records[0]));
+      expect(call.draft, WeightDraft(weightKg: 61.3, note: 'ひとこと'));
+      expect(call.recordedAt, isNull);
+      expect(_sheet, findsNothing);
+      expect(find.text('保存しました'), findsOneWidget);
+    });
+
+    testWidgets('編集のシートから削除すると、閉じて「削除しました」', (tester) async {
+      final records = _mixedRecords(today);
+      final service = await pumpMixed(tester, records: records);
+
+      await tester.tap(find.text(rowTitle(4, '7:35')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('この記録を削除'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('削除する'));
+      await tester.pumpAndSettle();
+
+      final call = service.deleteCalls.single;
+      expect(call.kind, RecordKind.weight);
+      expect(call.id, records[3].id);
+      expect(_sheet, findsNothing);
+      expect(find.text('削除しました'), findsOneWidget);
+    });
+
+    testWidgets('メッセージ・ヘルスケアの行を押しても、何も開かない', (tester) async {
+      final service = await pumpMixed(tester);
+
+      await tester.tap(find.text(rowTitle(2, '7:25')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(rowTitle(3, '7:40')));
+      await tester.pumpAndSettle();
+
+      expect(_sheet, findsNothing);
+      expect(service.log, isEmpty);
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('文字 2.0・幅 320（${brightness.name}）: 入口と押せる行があふれず、押すと編集のシートが開く',
+          (tester) async {
+        await pumpRecordsPage(
+          tester,
+          const WeightRecordScreen(),
+          overrides: [
+            ...recordsOverrides(
+                records: _mixedRecords(today), goal: sampleGoal()),
+            ..._sheetOverrides(FakeRecordWriteService()),
+          ],
+          brightness: brightness,
+          textScale: 2.0,
+          size: const Size(320, 640),
+        );
+        expect(tester.takeException(), isNull);
+
+        // 幅 360 未満は左右 16
+        final entry = tester.getRect(find.byType(RecordEntryButton));
+        expect(entry.left, 16);
+        expect(entry.width, 320 - 32);
+
+        await tester.dragUntilVisible(
+          find.text(rowTitle(1, '7:30')),
+          find.byType(ListView),
+          const Offset(0, -300),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.text(rowTitle(1, '7:30')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('体重の記録を編集'), findsOneWidget);
+      });
+    }
   });
 }

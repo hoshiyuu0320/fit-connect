@@ -21,6 +21,7 @@ MealRecord _$MealRecordFromJson(Map<String, dynamic> json) => MealRecord(
       aiFoods: (json['ai_foods'] as List<dynamic>?)
           ?.map((e) => EstimatedFood.fromJson(e as Map<String, dynamic>))
           .toList(),
+      aiSource: json['ai_source'] as String?,
       recordedAt:
           const DateTimeConverter().fromJson(json['recorded_at'] as String),
       source: json['source'] as String,
@@ -44,6 +45,7 @@ Map<String, dynamic> _$MealRecordToJson(MealRecord instance) =>
       'carbs_g': instance.carbsG,
       'estimated_by_ai': instance.estimatedByAi,
       'ai_foods': instance.aiFoods,
+      'ai_source': instance.aiSource,
       'recorded_at': const DateTimeConverter().toJson(instance.recordedAt),
       'source': instance.source,
       'message_id': instance.messageId,

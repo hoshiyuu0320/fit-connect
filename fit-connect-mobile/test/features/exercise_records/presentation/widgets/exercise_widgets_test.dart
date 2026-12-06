@@ -193,6 +193,86 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('onTap を渡すと押せる: 日時の右に矢印、読み上げは「…。編集する」のボタン。押すと呼ばれる',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      var tapped = 0;
+      final record = testExercise(
+        '1',
+        'strength_training',
+        DateTime(2026, 9, 11, 21, 0),
+        memo: 'スクワット 3セット',
+        calories: 200,
+        source: 'manual',
+      );
+      await pumpCard(
+        tester,
+        ExerciseRecordCard(record: record, onTap: () => tapped++),
+      );
+
+      final chevron = find.byIcon(LucideIcons.chevronRight);
+      expect(chevron, findsOneWidget);
+      expect(
+        tester.getRect(chevron).left,
+        greaterThan(tester.getRect(find.text('9月11日（金）21:00')).right),
+      );
+      // 直接記録には「メッセージから」を付けない
+      expect(find.text('消費 200 kcal'), findsOneWidget);
+
+      const label = '筋トレ、9月11日（金）21:00、スクワット 3セット、消費 200 kcal。編集する';
+      expect(exerciseRecordEditLabel(record), label);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(label)),
+        isSemantics(label: label, isButton: true, hasTapAction: true),
+      );
+
+      await tester.tap(find.byType(ExerciseRecordCard));
+      await tester.pump();
+      expect(tapped, 1);
+      handle.dispose();
+    });
+
+    testWidgets('onTap が無ければ押せない: 矢印も「編集する」も無く、日時は右上の補足のまま', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpCard(
+        tester,
+        ExerciseRecordCard(
+          record: testExercise(
+            '1',
+            'running',
+            DateTime(2026, 9, 12, 18, 20),
+            duration: 30,
+          ),
+        ),
+      );
+
+      expect(find.byIcon(LucideIcons.chevronRight), findsNothing);
+      expect(find.byType(FcPressable), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('編集する')), findsNothing);
+      expect(find.text('9月12日（土）18:20'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('押せるカードは文字 2.0 でも日時と矢印があふれない', (tester) async {
+      await pumpCard(
+        tester,
+        ExerciseRecordCard(
+          record: testExercise(
+            '1',
+            'yoga',
+            DateTime(2026, 12, 31, 23, 59),
+            duration: 45,
+            memo: '朝のストレッチを中心に',
+            source: 'manual',
+          ),
+          onTap: () {},
+        ),
+        textScale: 2.0,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(LucideIcons.chevronRight), findsOneWidget);
+    });
   });
 
   group('CompletedWorkoutCard（プランの完了）', () {

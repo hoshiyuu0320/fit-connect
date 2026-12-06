@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:fit_connect_mobile/features/auth/providers/auth_provider.dart';
 import 'package:fit_connect_mobile/features/home/providers/notification_navigation_provider.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
 import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
 import 'package:fit_connect_mobile/services/notification_service.dart';
 import 'package:fit_connect_mobile/services/notification_tap_dispatcher.dart';
@@ -106,7 +107,7 @@ void main() {
     test('サインアウトしてから記録のリマインダーを消し、取っておいたタップと「開く先」を捨てる（終わるまで待つ）', () async {
       container
           .read(notificationNavigationProvider.notifier)
-          .request(const OpenMessagesWithDraft('#体重 '));
+          .request(const OpenRecordSheet(kind: RecordKind.weight));
       _tapWhileNoHandler();
 
       await container.read(authNotifierProvider.notifier).signOut();
@@ -160,9 +161,8 @@ void main() {
 
   group('signOut() を通らない signedOut（gotrue の自動のログアウト）', () {
     test('記録のリマインダーを消し、取っておいたタップと「開く先」を捨てる（次のログインへ渡さない）', () async {
-      container
-          .read(notificationNavigationProvider.notifier)
-          .request(const OpenMessagesWithDraft('#食事:夕食 '));
+      container.read(notificationNavigationProvider.notifier).request(
+          const OpenRecordSheet(kind: RecordKind.meal, mealType: 'dinner'));
       _tapWhileNoHandler();
       expect(_taps.pendingTap, isNotNull);
 
