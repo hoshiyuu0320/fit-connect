@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:intl/intl.dart';
@@ -8,6 +10,8 @@ import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
 import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
 import 'package:fit_connect_mobile/core/theme/app_theme.dart';
 import 'package:fit_connect_mobile/features/meal_records/models/meal_record_model.dart';
+import 'package:fit_connect_mobile/features/outbox/presentation/outbox_display.dart';
+import 'package:fit_connect_mobile/features/outbox/presentation/widgets/outbox_row_status_label.dart';
 import 'package:fit_connect_mobile/shared/storage/storage_buckets.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
 import 'package:fit_connect_mobile/shared/widgets/full_screen_image_viewer.dart';
@@ -24,24 +28,44 @@ import 'record_date_format.dart';
 /// - **AI が推定した値は「推定」と明記**する（`estimatedByAi`）。栄養の値が 1 つも無ければ行ごと出さない
 /// - 写真は押すと全画面で見られる。複数枚は横にめくれる（下に点）
 /// - 区分の色分け・絵文字・写真の枚数バッジはやめ、アイコンと言葉で示す
-/// - 直接記録した行（`source == 'manual'`）は、[onEdit] があれば文字の部分を押せる（右に矢印。
-///   押すと編集のシート）。読み上げは「昼食、12月5日（金）12:30、メモ、推定…。編集する」。
-///   写真を押したときは、押せる行でも今のまま写真を開く
-/// - メッセージから入った行は押せず、「メッセージから」と小さく出す（直接記録の行には出どころを出さない）
+/// - [onEdit] があれば文字の部分を押せる（右に矢印）。押せるかは呼ぶ側が決める（食事のタブは、直接記録の行・
+///   送信待ちの作成と編集の行は編集のシート、送れなかった行はダイアログを渡し、メッセージから入った行・
+///   削除を送信待ちの行には渡さない）。写真を押したときは、押せる行でも今のまま写真を開く
+/// - 読み上げ（押せる行）は「昼食、12月5日（金）12:30、メモ、推定…。編集する」。送信キューのラベルがあれば
+///   その前に足す（「…。送信待ち。編集する」）。送れなかった行は「…。送れませんでした」（押すとダイアログなので
+///   「編集する」は付けない）。押せない行でラベルがあるときは、ラベルまでを 1 つに読む（ボタンとは読まない）
+/// - 送信キューのラベル（[statusLabel]）は、出どころと同じ所（文字の部分の最後）に文字とアイコンで出す
+///   （[OutboxRowStatusLabel]。色だけで伝えない）
+/// - まだ端末にしかない写真（[localPhotos]。送信待ちの写真のコピー）は、そのファイルで出す（署名 URL を読まない）。
+///   大きさ・角丸・読み込み中と失敗の面・読み上げはストレージの写真と同じ。拡大の画面もそのファイルで出す
+/// - メッセージから入った行は「メッセージから」と小さく出す（直接記録の行には出どころを出さない）
 class MealCard extends StatefulWidget {
   final MealRecord record;
 
-  /// 直接記録した行を押したとき（編集のシートを開く）。メッセージから入った行では使わない。
-  /// null ならどの行も押せない
+  /// 押したとき（編集のシートを開く・送れなかったときのダイアログを開く）。null なら押せない
+  /// （矢印を出さず、読み上げでもボタンにしない）
   final VoidCallback? onEdit;
 
-  const MealCard({super.key, required this.record, this.onEdit});
+  /// 送信キューのラベル（送信待ち・変更を送信待ち・削除を送信待ち・送れませんでした）。null なら届いている行のまま
+  final OutboxRowLabel? statusLabel;
+
+  /// まだ端末にしかない写真（上げる先のパス → 端末のコピー）。`record.images` のパスがここにあれば、
+  /// その写真は端末のファイルで出す（ストレージにまだ無いので署名 URL を読まない）。既定は空
+  final Map<String, File> localPhotos;
+
+  const MealCard({
+    super.key,
+    required this.record,
+    this.onEdit,
+    this.statusLabel,
+    this.localPhotos = const {},
+  });
 
   /// 写真の高さ（正本 `Photo height={176}`）
   static const double photoHeight = 176;
 
-  /// 押して編集できるか（直接記録した行で、[onEdit] があるとき）
-  bool get editable => onEdit != null && record.source == 'manual';
+  /// 押せるか（[onEdit] があるとき）
+  bool get editable => onEdit != null;
 
   @override
   State<MealCard> createState() => _MealCardState();
@@ -56,9 +80,9 @@ class _MealCardState extends State<MealCard> {
     final memo = record.notes?.trim();
     final estimate = mealEstimateLabel(record);
     final source = _sourceLabel(record.source);
+    final statusLabel = widget.statusLabel;
     final photo = _buildPhoto(context);
     final onEdit = widget.onEdit;
-    final editable = widget.editable;
 
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -85,6 +109,12 @@ class _MealCardState extends State<MealCard> {
               ),
             ),
           ),
+        // 送信キューのラベル（出どころと同じ所。文字とアイコン）
+        if (statusLabel != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: OutboxRowStatusLabel(label: statusLabel),
+          ),
         // 出どころ（メッセージから入った行だけ。直接記録の行には出さない）
         if (source != null)
           Padding(
@@ -96,7 +126,7 @@ class _MealCardState extends State<MealCard> {
 
     Widget text = Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
-      child: editable
+      child: onEdit != null
           ? Row(
               children: [
                 Expanded(child: details),
@@ -113,12 +143,20 @@ class _MealCardState extends State<MealCard> {
             )
           : details,
     );
-    if (editable && onEdit != null) {
+    if (onEdit != null) {
       // 写真は自分の押せる範囲（拡大して見る）を持つので、文字の部分だけを押せるようにする
       text = FcPressable(
         onTap: onEdit,
-        semanticLabel: _editLabel(record),
+        semanticLabel: _spokenLabel(record, statusLabel, pressable: true),
         minSize: const Size(0, AppSizes.minTouch),
+        child: text,
+      );
+    } else if (statusLabel != null) {
+      // 押せない行（削除を送信待ち）は、ラベルまでを 1 つに読む（ボタンとは読まない）
+      text = Semantics(
+        container: true,
+        label: _spokenLabel(record, statusLabel, pressable: false),
+        excludeSemantics: true,
         child: text,
       );
     }
@@ -148,8 +186,15 @@ class _MealCardState extends State<MealCard> {
     }
   }
 
-  /// 押せるカードの読み上げ（区分・日時・メモ・推定・押すと編集できること）
-  static String _editLabel(MealRecord record) {
+  /// 文字の部分の読み上げ（区分・日時・メモ・推定、送信キューのラベル、押すと編集できること）。
+  ///
+  /// 例「昼食、12月5日（金）12:30、メモ。送信待ち。編集する」。「編集する」は押せる行で、ラベルが無い・
+  /// 送信待ち・変更を送信待ちのときだけ（送れなかった行は押すとダイアログなので「…。送れませんでした」）
+  static String _spokenLabel(
+    MealRecord record,
+    OutboxRowLabel? label, {
+    required bool pressable,
+  }) {
     final memo = record.notes?.trim();
     final estimate = mealEstimateLabel(record);
     final parts = [
@@ -158,42 +203,58 @@ class _MealCardState extends State<MealCard> {
       if (memo != null && memo.isNotEmpty) memo,
       if (estimate != null) estimate,
     ].join('、');
-    return '$parts。編集する';
+    final opensEditor = pressable &&
+        (label == null ||
+            label == OutboxRowLabel.pending ||
+            label == OutboxRowLabel.pendingUpdate);
+    return [
+      parts,
+      if (label != null) label.text,
+      if (opensEditor) '編集する',
+    ].join('。');
   }
 
   /// 写真の欄。写真が 1 枚も無いときは null（欄ごと出さない）
   Widget? _buildPhoto(BuildContext context) {
     final images = widget.record.images;
     if (images == null || images.isEmpty) return null;
+    final localPhotos = widget.localPhotos;
 
     Widget photoAt(int index) {
+      final file = localPhotos[images[index]];
       return FcPressable(
         onTap: () => FullScreenImageViewer.show(
           context: context,
           values: images,
           bucket: StorageBuckets.messagePhotos,
           initialIndex: index,
+          localFiles: localPhotos,
         ),
         semanticLabel: images.length > 1
             ? '食事の写真 ${index + 1} / ${images.length}、拡大して見る'
             : '食事の写真、拡大して見る',
-        child: StorageImage(
-          value: images[index],
-          bucket: StorageBuckets.messagePhotos,
-          width: double.infinity,
-          height: MealCard.photoHeight,
-          fit: BoxFit.cover,
-          placeholder: const FcPhotoPlaceholder(
-            height: MealCard.photoHeight,
-            radius: 0,
-            label: '写真を読み込み中',
-          ),
-          errorWidget: const FcPhotoPlaceholder(
-            height: MealCard.photoHeight,
-            radius: 0,
-            label: '写真を表示できません',
-          ),
-        ),
+        // まだ端末にしかない写真は、そのファイルで（ストレージにまだ無いので署名 URL を読まない）
+        child: file != null
+            ? Image.file(
+                file,
+                width: double.infinity,
+                height: MealCard.photoHeight,
+                fit: BoxFit.cover,
+                frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
+                    frame == null && !wasSynchronouslyLoaded
+                        ? _photoLoading
+                        : child,
+                errorBuilder: (_, __, ___) => _photoFailed,
+              )
+            : StorageImage(
+                value: images[index],
+                bucket: StorageBuckets.messagePhotos,
+                width: double.infinity,
+                height: MealCard.photoHeight,
+                fit: BoxFit.cover,
+                placeholder: _photoLoading,
+                errorWidget: _photoFailed,
+              ),
       );
     }
 
@@ -247,6 +308,20 @@ class _MealCardState extends State<MealCard> {
     );
   }
 }
+
+/// 写真の読み込み中の面（ストレージの写真・端末の写真で同じ）
+const Widget _photoLoading = FcPhotoPlaceholder(
+  height: MealCard.photoHeight,
+  radius: 0,
+  label: '写真を読み込み中',
+);
+
+/// 写真を表示できないときの面（ストレージの写真・端末の写真で同じ）
+const Widget _photoFailed = FcPhotoPlaceholder(
+  height: MealCard.photoHeight,
+  radius: 0,
+  label: '写真を表示できません',
+);
 
 /// 栄養の行。例:「推定 640 kcal · たんぱく質 38 g · 脂質 18 g · 炭水化物 82 g」
 ///
@@ -319,7 +394,8 @@ Widget previewMealCardEditable() => _previewApp(
         children: [
           MealCard(record: _mockManual, onEdit: () {}),
           const SizedBox(height: AppSpacing.cardGap),
-          MealCard(record: _mockLunch, onEdit: () {}),
+          // メッセージから入った行は押せない（タブと同じく onEdit を渡さない）
+          MealCard(record: _mockLunch),
         ],
       ),
     );
@@ -330,6 +406,35 @@ Widget previewMealCardEditableDarkLargeText() => _previewApp(
       2.0,
       MealCard(record: _mockManual, onEdit: () {}),
     );
+
+/// 送信キューのラベルの 4 つ（送信待ち・変更を送信待ち・削除を送信待ち〈押せない〉・送れませんでした）。
+/// 送信待ちの作成は、まだ端末にしかない写真つき（プレビューにはそのファイルが無いので、
+/// 「写真を表示できません」の面で出る。大きさ・角丸はストレージの写真と同じ）
+Widget _previewOutboxCards() => Column(
+      children: [
+        for (final label in OutboxRowLabel.values) ...[
+          if (label != OutboxRowLabel.values.first)
+            const SizedBox(height: AppSpacing.cardGap),
+          MealCard(
+            record:
+                label == OutboxRowLabel.pending ? _mockPending : _mockManual,
+            statusLabel: label,
+            localPhotos: label == OutboxRowLabel.pending
+                ? {_mockPendingPhotoPath: File('preview/pending-photo.jpg')}
+                : const {},
+            onEdit: label == OutboxRowLabel.pendingDelete ? null : () {},
+          ),
+        ],
+      ],
+    );
+
+@Preview(name: 'MealCard - 送信キューのラベル（4つ。送信待ちは端末の写真つき）')
+Widget previewMealCardOutbox() =>
+    _previewApp(Brightness.light, 1, _previewOutboxCards());
+
+@Preview(name: 'MealCard - 送信キューのラベル（ダーク・文字 2.0）')
+Widget previewMealCardOutboxDarkLargeText() =>
+    _previewApp(Brightness.dark, 2.0, _previewOutboxCards());
 
 // Mock data for previews
 final _mockBreakfast = MealRecord(
@@ -376,6 +481,22 @@ final _mockManual = MealRecord(
   carbsG: 70,
   estimatedByAi: true,
   aiSource: 'text',
+  recordedAt: DateTime.now(),
+  source: 'manual',
+  createdAt: DateTime.now(),
+  updatedAt: DateTime.now(),
+);
+
+/// 送信待ちの作成の写真の上げる先（まだ端末にしかない写真）
+const _mockPendingPhotoPath = 'preview-user/pending-photo.jpg';
+
+/// 送信待ちの作成の行（まだ端末にしかない写真つき）
+final _mockPending = MealRecord(
+  id: '4',
+  clientId: 'client-1',
+  mealType: 'lunch',
+  notes: '鶏むね肉のグリル定食',
+  images: const [_mockPendingPhotoPath],
   recordedAt: DateTime.now(),
   source: 'manual',
   createdAt: DateTime.now(),

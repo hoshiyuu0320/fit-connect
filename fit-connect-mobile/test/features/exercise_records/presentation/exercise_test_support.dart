@@ -10,6 +10,12 @@ import 'package:fit_connect_mobile/features/exercise_records/data/exercise_repos
 import 'package:fit_connect_mobile/features/exercise_records/models/exercise_record_model.dart';
 import 'package:fit_connect_mobile/features/exercise_records/providers/exercise_records_provider.dart';
 import 'package:fit_connect_mobile/features/messages/utils/message_tag_parser.dart';
+import 'package:fit_connect_mobile/features/outbox/domain/outbox_outcome.dart';
+import 'package:fit_connect_mobile/features/outbox/models/outbox_item.dart';
+import 'package:fit_connect_mobile/features/outbox/models/outbox_snapshot.dart';
+import 'package:fit_connect_mobile/features/outbox/providers/outbox_queue.dart';
+import 'package:fit_connect_mobile/features/outbox/services/outbox_sender.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
 import 'package:fit_connect_mobile/features/workout/data/workout_repository.dart';
 import 'package:fit_connect_mobile/features/workout/models/workout_assignment_exercise_model.dart';
 import 'package:fit_connect_mobile/features/workout/models/workout_assignment_model.dart';
@@ -291,6 +297,123 @@ WorkoutAssignment testAssignment(
   );
 }
 
+// ============================================
+// 送信キュー（フェーズ10.4）
+// ============================================
+
+/// 送信キューのアカウント（auth のユーザー）
+const testOutboxUid = 'user-1';
+
+/// 送信キューの偽物（決まった状態を返す。端末のファイル・Supabase に出ない）。
+///
+/// - [replace] で状態を差し替える（届いた・足したなど）
+/// - 送れなかったときのダイアログの「消す」（[discard]）・「もう一度送る」（[resetToPending]）は、
+///   呼ばれた項目の id を残す（「消す」は状態からも消す）
+class FakeOutboxQueue extends OutboxQueue {
+  FakeOutboxQueue(this._initial);
+
+  final OutboxSnapshot _initial;
+
+  /// [discard] に渡された項目の id（呼ばれた順）
+  final discarded = <String>[];
+
+  /// [resetToPending] に渡された項目の id（呼ばれた順）
+  final resetToPendingCalls = <String>[];
+
+  @override
+  OutboxSnapshot build() => _initial;
+
+  void replace(OutboxSnapshot snapshot) => state = snapshot;
+
+  @override
+  Future<void> discard(String itemId) async {
+    discarded.add(itemId);
+    state = state.copyWith(items: [
+      for (final item in state.items)
+        if (item.id != itemId) item,
+    ]);
+  }
+
+  @override
+  Future<void> resetToPending(String itemId) async {
+    resetToPendingCalls.add(itemId);
+  }
+}
+
+/// 送る係の偽物（「今すぐ送る」を数えるだけ。送らない）
+class FakeOutboxSender extends OutboxSender {
+  FakeOutboxSender(super.ref);
+
+  int sendNowCalls = 0;
+
+  @override
+  Future<void> sendNow() async => sendNowCalls++;
+}
+
+/// 読み込み済みの送信キューの状態（[items] はキューの並び）
+OutboxSnapshot testOutbox(List<OutboxItem> items) => OutboxSnapshot(
+      uid: testOutboxUid,
+      items: items,
+      photoDirectory: '/outbox/$testOutboxUid/photos',
+      loaded: true,
+    );
+
+/// 運動の送信キューの項目。送れなかった項目の理由は [reason]（既定は拒否）
+OutboxItem testExerciseOutboxItem(
+  String id, {
+  required String recordId,
+  OutboxOperation operation = OutboxOperation.create,
+  OutboxState state = OutboxState.pending,
+  Map<String, Object?> values = const {},
+  DateTime? recordedAt,
+  DateTime? pressedAt,
+  String? reason,
+  RecordKind kind = RecordKind.exercise,
+}) {
+  final pressed = pressedAt ?? DateTime.now();
+  return OutboxItem(
+    id: id,
+    uid: testOutboxUid,
+    clientId: 'client-1',
+    kind: kind,
+    operation: operation,
+    recordId: recordId,
+    values: values,
+    recordedAt: recordedAt,
+    pressedAt: pressed,
+    state: state,
+    attempts: state == OutboxState.pending ? 0 : 1,
+    lastReason: state == OutboxState.failed
+        ? (reason ?? OutboxFailureReason.rejected)
+        : null,
+    queuedAt: pressed,
+  );
+}
+
+/// 運動の作成の送信待ち（日時は [recordedAt]）
+OutboxItem testExerciseCreateItem(
+  String id, {
+  required String recordId,
+  required DateTime recordedAt,
+  String type = 'strength_training',
+  String? memo,
+  int? duration,
+  double? calories,
+  OutboxState state = OutboxState.pending,
+}) =>
+    testExerciseOutboxItem(
+      id,
+      recordId: recordId,
+      recordedAt: recordedAt,
+      state: state,
+      values: {
+        'exercise_type': type,
+        if (memo != null) 'memo': memo,
+        if (duration != null) 'duration': duration,
+        if (calories != null) 'calories': calories,
+      },
+    );
+
 /// 今週の月曜から [offset] 日後の指定時刻（offset は 0〜6）
 DateTime thisWeekAt(int offset, int hour, int minute) {
   final now = DateTime.now();
@@ -299,7 +422,8 @@ DateTime thisWeekAt(int offset, int hour, int minute) {
 }
 
 /// 縦に長い画面（一覧の下の方まで作られるように）で pump する。
-/// [overrides] は記録のシートを開くテスト用（書き込みのサービス・トレーナーの id など）
+/// [overrides] は記録のシートを開くテスト用（書き込みのサービス・トレーナーの id など）。
+/// 送信キューは [outbox] を返す偽物（[FakeOutboxQueue]。既定は空）、送る係は [FakeOutboxSender]
 Future<void> pumpExerciseScreen(
   WidgetTester tester,
   Widget screen, {
@@ -309,6 +433,7 @@ Future<void> pumpExerciseScreen(
   double textScale = 1.0,
   Size size = const Size(390, 2600),
   List<Override> overrides = const [],
+  OutboxSnapshot? outbox,
 }) async {
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
@@ -321,6 +446,9 @@ Future<void> pumpExerciseScreen(
         currentClientIdProvider.overrideWith((ref) => 'client-1'),
         exerciseRepositoryProvider.overrideWithValue(exercises),
         workoutRepositoryProvider.overrideWithValue(workouts),
+        outboxQueueProvider.overrideWith(
+            () => FakeOutboxQueue(outbox ?? testOutbox(const []))),
+        outboxSenderProvider.overrideWith((ref) => FakeOutboxSender(ref)),
         ...overrides,
       ],
       child: MaterialApp(

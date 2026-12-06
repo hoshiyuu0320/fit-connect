@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import 'package:fit_connect_mobile/core/theme/app_colors.dart';
+import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
 import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
 import 'package:fit_connect_mobile/core/theme/app_theme.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
@@ -55,6 +56,32 @@ AppColorsExtension _colors(Brightness brightness) =>
 
 /// ValueKey('fc-bar-N') の棒
 Finder _bar(int i) => find.byKey(ValueKey('fc-bar-$i'));
+
+/// [_status] の key
+const _statusKey = ValueKey('fc-row-status');
+
+/// [FcListRow.status] に渡す状態の表示（送信キューのラベルと同じ形: 文の中のアイコン ＋ 文字。12 / textSecondary）
+Widget _status(String text) => Builder(
+      builder: (context) {
+        final style = AppTextStyles.caption(context);
+        return Text.rich(
+          TextSpan(
+            children: [
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+                  child: Icon(LucideIcons.clock, size: style.fontSize),
+                ),
+              ),
+              TextSpan(text: text),
+            ],
+          ),
+          key: _statusKey,
+          style: style,
+        );
+      },
+    );
 
 Color _barColor(WidgetTester tester, int i) =>
     ((tester.widget<DecoratedBox>(_bar(i))).decoration as BoxDecoration).color!;
@@ -484,6 +511,204 @@ void main() {
         textScale: 1.35,
       );
       expect(tester.takeException(), isNull);
+    });
+
+    group('status', () {
+      testWidgets('補足の行の先頭に出し、補足と横に並べる（間は 8。補足の見た目は今のまま）', (tester) async {
+        await _pump(
+          tester,
+          FcListRow(
+            density: FcRowDensity.record,
+            title: '12月5日（金）7:30',
+            status: _status('送信待ち'),
+            caption: '朝食の前',
+            trailing: const FcRowValue.text('61.1 kg'),
+            onTap: () {},
+            semanticLabel: '12月5日（金）7:30、61.1 kg、朝食の前。送信待ち。編集する',
+          ),
+        );
+        final title = tester.getRect(find.text('12月5日（金）7:30'));
+        final status = tester.getRect(find.byKey(_statusKey));
+        final caption = tester.getRect(find.text('朝食の前'));
+        // 題の下の行の先頭（題と左端がそろう）
+        expect(status.left, title.left);
+        expect(status.top, greaterThanOrEqualTo(title.bottom));
+        // 補足は同じ行の、status の右
+        expect(caption.left - status.right, moreOrLessEquals(AppSpacing.sm));
+        expect(caption.center.dy, moreOrLessEquals(status.center.dy));
+        final captionStyle = tester.widget<Text>(find.text('朝食の前')).style!;
+        expect(captionStyle.fontSize, 12);
+        expect(captionStyle.color, AppColorsExtension.light.textSecondary);
+        // 押せる行のまま（右に矢印）
+        expect(find.byIcon(LucideIcons.chevronRight), findsOneWidget);
+      });
+
+      testWidgets('補足が無くても、題の下の行に出す', (tester) async {
+        await _pump(
+          tester,
+          FcListRow(
+            density: FcRowDensity.record,
+            title: '体重の記録',
+            status: _status('送れませんでした'),
+            onTap: () {},
+            semanticLabel: '体重の記録、送れませんでした',
+          ),
+        );
+        final title = tester.getRect(find.text('体重の記録'));
+        final status = tester.getRect(find.byKey(_statusKey));
+        expect(status.left, title.left);
+        expect(status.top, greaterThanOrEqualTo(title.bottom));
+      });
+
+      testWidgets('補足が横に入らなければ、status の下の行へ折り返す', (tester) async {
+        const longCaption = '朝食の前に測りました。昨日は夜遅くまで仕事で、少し寝不足です。';
+        await _pump(
+          tester,
+          FcListRow(
+            density: FcRowDensity.record,
+            title: '12月5日（金）7:30',
+            status: _status('変更を送信待ち'),
+            caption: longCaption,
+            trailing: const FcRowValue.text('61.1 kg'),
+            onTap: () {},
+            semanticLabel: '12月5日（金）7:30、61.1 kg、$longCaption。変更を送信待ち。編集する',
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final status = tester.getRect(find.byKey(_statusKey));
+        final caption = tester.getRect(find.text(longCaption));
+        expect(caption.left, status.left);
+        expect(caption.top, greaterThanOrEqualTo(status.bottom));
+      });
+
+      for (final brightness in Brightness.values) {
+        testWidgets('${brightness.name}: 文字 2.0・幅 320 でも、はみ出さずに折り返して縦に伸びる',
+            (tester) async {
+          // 2 行で画面の高さを超えるので、一覧と同じくスクロールの中に置く
+          await _pump(
+            tester,
+            SingleChildScrollView(
+              child: Column(
+                children: [
+                  FcListRow(
+                    density: FcRowDensity.record,
+                    title: '12月5日（金）7:30',
+                    status: _status('変更を送信待ち'),
+                    caption: '朝食の前に測りました',
+                    trailing: const FcRowValue.text('61.1 kg'),
+                    onTap: () {},
+                    semanticLabel:
+                        '12月5日（金）7:30、61.1 kg、朝食の前に測りました。変更を送信待ち。編集する',
+                  ),
+                  FcListRow(
+                    density: FcRowDensity.record,
+                    title: '体重の記録の削除',
+                    status: _status('送れませんでした'),
+                    onTap: () {},
+                    semanticLabel: '体重の記録の削除、送れませんでした',
+                  ),
+                ],
+              ),
+            ),
+            brightness: brightness,
+            size: const Size(320, 640),
+            textScale: 2.0,
+          );
+          expect(tester.takeException(), isNull);
+
+          final rows = find.byType(FcListRow);
+          final row = tester.getRect(rows.first);
+          final status = tester.getRect(find.byKey(_statusKey).first);
+          final caption = tester.getRect(find.text('朝食の前に測りました'));
+          final value = tester.getRect(find.text('61.1 kg'));
+          // 状態も補足も行の中（右の値より左）に収まり、補足は状態の下へ折り返す
+          for (final rect in [status, caption]) {
+            expect(rect.left, greaterThanOrEqualTo(row.left));
+            expect(rect.right, lessThanOrEqualTo(value.left));
+          }
+          expect(caption.top, greaterThanOrEqualTo(status.bottom));
+          expect(row.height, greaterThan(FcRowDensity.record.minHeight));
+          // 補足の無い行も、状態が行の中に収まる
+          final second = tester.getRect(rows.at(1));
+          final secondStatus = tester.getRect(find.byKey(_statusKey).at(1));
+          expect(secondStatus.right, lessThanOrEqualTo(second.right));
+          expect(secondStatus.bottom, lessThanOrEqualTo(second.bottom));
+        });
+      }
+
+      testWidgets('status が無い行は今のまま（補足は Text 1 つ。Wrap を挟まない）', (tester) async {
+        await _pump(
+          tester,
+          Column(
+            children: [
+              FcListRow(
+                density: FcRowDensity.record,
+                title: '9月13日（日）7:30',
+                caption: 'メッセージから',
+                trailing: const FcRowValue.text('62.4 kg'),
+                onTap: () {},
+              ),
+              FcListRow.toggle(
+                title: 'セッションのリマインド',
+                caption: '前日と当日の朝にお知らせ',
+                value: true,
+                onChanged: (_) {},
+              ),
+            ],
+          ),
+        );
+        expect(
+          find.descendant(
+            of: find.byType(FcListRow),
+            matching: find.byType(Wrap),
+          ),
+          findsNothing,
+        );
+        final title = tester.getRect(find.text('9月13日（日）7:30'));
+        final caption = tester.getRect(find.text('メッセージから'));
+        expect(caption.left, title.left);
+        expect(caption.top, moreOrLessEquals(title.bottom));
+      });
+
+      testWidgets(
+          '読み上げ: status の文字は semanticLabel に入れて渡す（押せる行は semanticLabel だけを読む）',
+          (tester) async {
+        final handle = tester.ensureSemantics();
+        const label = '12月5日（金）7:30、61.1 kg、朝食の前。送信待ち。編集する';
+        await _pump(
+          tester,
+          FcListRow(
+            density: FcRowDensity.record,
+            title: '12月5日（金）7:30',
+            status: _status('送信待ち'),
+            caption: '朝食の前',
+            trailing: const FcRowValue.text('61.1 kg'),
+            onTap: () {},
+            semanticLabel: label,
+          ),
+        );
+        var data =
+            tester.getSemantics(find.byType(FcListRow)).getSemanticsData();
+        expect(data.label, label);
+        expect(data.flagsCollection.isButton, isTrue);
+
+        // semanticLabel を渡さないと、題・補足・値から作る読み上げに status の文字は入らない
+        await _pump(
+          tester,
+          FcListRow(
+            density: FcRowDensity.record,
+            title: '12月5日（金）7:30',
+            status: _status('送信待ち'),
+            caption: '朝食の前',
+            trailing: const FcRowValue.text('61.1 kg'),
+            onTap: () {},
+          ),
+        );
+        data = tester.getSemantics(find.byType(FcListRow)).getSemanticsData();
+        expect(data.label, '12月5日（金）7:30、朝食の前、61.1 kg');
+        expect(data.label, isNot(contains('送信待ち')));
+        handle.dispose();
+      });
     });
   });
 

@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 
 import 'package:fit_connect_mobile/core/theme/app_theme.dart';
 import 'package:fit_connect_mobile/features/messages/presentation/widgets/chat_input.dart';
+import 'package:fit_connect_mobile/features/outbox/data/outbox_store.dart';
 import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_write_feedback.dart';
 
 /// 記録のシートの書き込みの知らせ（失敗の文言・成功の文言・トースト）のテスト
@@ -116,6 +117,33 @@ void main() {
       });
     }
 
+    test(
+        '送信キューを端末に保存できなかった（OutboxStorageException）: 記録・保存・削除は「端末に保存できませんでした。…」',
+        () {
+      const error = OutboxStorageException(
+        'キューを保存できませんでした',
+        cause: FileSystemException('No space left on device'),
+      );
+      const text = '端末に保存できませんでした。もう一度お試しください。';
+      expect(recordOutboxStorageFailedText, text);
+      for (final action in [
+        RecordWriteAction.create,
+        RecordWriteAction.update,
+        RecordWriteAction.delete,
+      ]) {
+        expect(
+          recordWriteFailureText(error, action: action),
+          text,
+          reason: action.name,
+        );
+      }
+      // 送る（トレーナーにも送る）は PR1 ではキューに通さない。文言は理由によらずチャットと同じ
+      expect(
+        recordWriteFailureText(error, action: RecordWriteAction.send),
+        ChatInput.sendFailedMessage,
+      );
+    });
+
     test('送る: 理由によらず ChatInput.sendFailedMessage（8.9 と同じ）', () {
       for (final error in [
         outOfRange,
@@ -155,6 +183,34 @@ void main() {
       expect(RecordWriteAction.send.successText, '送りました');
       expect(RecordWriteAction.update.successText, '保存しました');
       expect(RecordWriteAction.delete.successText, '削除しました');
+    });
+  });
+
+  group('送信待ちの文言', () {
+    test('記録する・保存する・削除するときの「送信待ちにしました」（送るは使わない。記録すると同じ）', () {
+      expect(
+        RecordWriteAction.create.queuedText,
+        '送信待ちにしました。つながったら送ります',
+      );
+      expect(
+        RecordWriteAction.update.queuedText,
+        '変更を送信待ちにしました。つながったら送ります',
+      );
+      expect(
+        RecordWriteAction.delete.queuedText,
+        '削除を送信待ちにしました。つながったら送ります',
+      );
+      expect(
+        RecordWriteAction.send.queuedText,
+        RecordWriteAction.create.queuedText,
+      );
+    });
+
+    test('保存の結果は、届いた・送信待ちの 2 つ', () {
+      expect(RecordSubmitOutcome.values, [
+        RecordSubmitOutcome.delivered,
+        RecordSubmitOutcome.queued,
+      ]);
     });
   });
 
