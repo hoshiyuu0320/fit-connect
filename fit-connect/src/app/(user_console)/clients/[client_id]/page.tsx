@@ -73,7 +73,8 @@ export default function ClientDetailPage() {
           getClientDetail(clientId),
           getWeightRecords(clientId),
           getMealRecords({ clientId, limit: 100 }),
-          getExerciseRecords({ clientId, limit: 100 }),
+          // 運動タブが完了報告から作られた記録を見分けるため、元のメッセージも読む
+          getExerciseRecords({ clientId, limit: 100, withSourceMessage: true }),
           getTickets(clientId),
           getClientNotes(clientId),
           getClientAssignments(clientId),
@@ -102,7 +103,7 @@ export default function ClientDetailPage() {
       const refetch = async () => {
         try {
           const [exercises, assignmentsData] = await Promise.all([
-            getExerciseRecords({ clientId, limit: 100 }),
+            getExerciseRecords({ clientId, limit: 100, withSourceMessage: true }),
             getClientAssignments(clientId),
           ])
           setExerciseRecords(exercises.data)

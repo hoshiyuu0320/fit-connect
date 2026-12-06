@@ -7,6 +7,7 @@ import { EXERCISE_TYPE_OPTIONS } from '@/types/client'
 import type { ExerciseRecord } from '@/types/client'
 import type { WorkoutAssignment } from '@/types/workout'
 import { WORKOUT_CATEGORY_OPTIONS, ASSIGNMENT_STATUS_OPTIONS, ASSIGNMENT_STATUS_COLORS } from '@/types/workout'
+import { excludeWorkoutCompletionDuplicates } from '@/lib/workout/exerciseTabRecords'
 
 type ExercisePeriod = 'today' | 'week' | 'month'
 
@@ -31,9 +32,17 @@ export function ExerciseTab({ exerciseRecords, workoutAssignments }: ExerciseTab
   const [period, setPeriod] = useState<ExercisePeriod>('today')
   const [displayMonth, setDisplayMonth] = useState(new Date())
 
+  // ワークアウトの完了報告から作られた運動の記録は、同じ日のプラン（割り当て）の完了と同じ1回なので、
+  // 一覧・合計・週と月のカレンダーには出さない。プランが読み込まれていない日（直近30日より前・プランを消した）は残す
+  // （見分け方と理由は excludeWorkoutCompletionDuplicates）
+  const tabExerciseRecords = useMemo(
+    () => excludeWorkoutCompletionDuplicates(exerciseRecords, workoutAssignments),
+    [exerciseRecords, workoutAssignments],
+  )
+
   // 期間フィルタリング（運動記録）
   const filteredExercises = useMemo(() => {
-    if (exerciseRecords.length === 0) return []
+    if (tabExerciseRecords.length === 0) return []
     const now = new Date()
     let startDate: Date
     let endDate: Date | null = null
@@ -52,14 +61,14 @@ export function ExerciseTab({ exerciseRecords, workoutAssignments }: ExerciseTab
         startDate = new Date(0)
         break
     }
-    return exerciseRecords
+    return tabExerciseRecords
       .filter((e) => {
         const d = new Date(e.recorded_at)
         if (endDate) return d >= startDate && d <= endDate
         return d >= startDate
       })
       .sort((a, b) => new Date(b.recorded_at).getTime() - new Date(a.recorded_at).getTime())
-  }, [exerciseRecords, period, displayMonth])
+  }, [tabExerciseRecords, period, displayMonth])
 
   // 期間フィルタリング（ワークアウトアサインメント）
   const filteredAssignments = useMemo(() => {
@@ -192,10 +201,10 @@ export function ExerciseTab({ exerciseRecords, workoutAssignments }: ExerciseTab
       </div>
 
       {/* 週カレンダー */}
-      {period === 'week' && <WeekCalendar exercises={exerciseRecords} workoutAssignments={workoutAssignments} />}
+      {period === 'week' && <WeekCalendar exercises={tabExerciseRecords} workoutAssignments={workoutAssignments} />}
 
       {/* 月カレンダー */}
-      {period === 'month' && <MonthCalendar exercises={exerciseRecords} workoutAssignments={workoutAssignments} displayMonth={displayMonth} setDisplayMonth={setDisplayMonth} />}
+      {period === 'month' && <MonthCalendar exercises={tabExerciseRecords} workoutAssignments={workoutAssignments} displayMonth={displayMonth} setDisplayMonth={setDisplayMonth} />}
 
       {/* 統合運動一覧（週・月カレンダー表示時は非表示） */}
       {period !== 'week' && period !== 'month' && (
@@ -407,7 +416,7 @@ export function ExerciseTab({ exerciseRecords, workoutAssignments }: ExerciseTab
             </div>
           ) : (
             <p className="text-[#94A3B8] text-sm">
-              {workoutAssignments.length === 0 && exerciseRecords.length === 0
+              {workoutAssignments.length === 0 && tabExerciseRecords.length === 0
                 ? 'まだ運動記録がありません'
                 : '選択した期間にデータがありません'}
             </p>
