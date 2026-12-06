@@ -1,12 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 import 'package:fit_connect_mobile/features/meal_records/data/meal_repository.dart';
+import 'package:fit_connect_mobile/shared/data/record_write.dart';
 import 'package:fit_connect_mobile/shared/models/period_filter.dart';
 
 import '../../../shared/fake_supabase_instance.dart';
+import '../../../shared/fake_supabase_rest_server.dart';
 
 const _clientId = '22222222-2222-2222-2222-222222222222';
+const _recordId = '44444444-4444-4444-8444-444444444444';
 const _mealPath = '/rest/v1/meal_records';
+
+/// 書き込みの時間切れの確認を待たせない
+const _writeTimeout = Duration(milliseconds: 300);
 
 /// 期間の始まりに使う絞り込み（今日・今週・今月・3ヶ月）
 const _periods = [
@@ -45,8 +54,9 @@ List<String> _todayFilters(DateTime now) => [
       'lt.${_utc(DateTime(now.year, now.month, now.day + 1))}',
     ];
 
-// MealRepository は SupabaseService.client（= Supabase.instance.client）を使うので、Supabase を
-// 偽サーバーへ向けて初期化し、PostgREST へ送る recorded_at の値（読み取りの範囲と書き込む値）を確かめる。
+// MealRepository は既定で SupabaseService.client（= Supabase.instance.client）を使うので、Supabase を
+// 偽サーバーへ向けて初期化し、PostgREST へ送る recorded_at の値（読み取りの範囲）を確かめる。
+// 直接記録の書き込み（作成・更新・削除）は、偽サーバーへ向けた client を注入して確かめる。
 //
 // recorded_at は timestamptz で、DB のセッションの時間帯は UTC。時差の無い文字列
 // （'2026-11-29T00:00:00.000'）は UTC として読まれるので、日本の端末では境目が 9:00 にずれ、
@@ -136,64 +146,227 @@ void main() {
     });
   });
 
-  group('MealRepository の書き込み（recorded_at）', () {
-    test('作成: 渡した記録日時（端末のローカル）を時差付きの UTC で書く', () async {
-      // 日本の端末では UTC で前日の 15:30 になる時刻
-      final recordedAt = DateTime(2026, 11, 29, 0, 30);
-      server().respond(_mealPath, _mealRow(recordedAt: recordedAt));
+  // 直接記録の書き込みは、テストごとの偽のサーバーへ向けた client を注入して確かめる
+  // （メソッド付きの応答の登録が、Supabase.instance を使う上の読み取りのテストに残らないように）
+  group('MealRepository の直接記録の書き込み', () {
+    late FakeSupabaseRestServer writes;
+    late SupabaseClient client;
+    late MealRepository repository;
 
-      await MealRepository().createMealRecord(
+    setUp(() async {
+      writes = await FakeSupabaseRestServer.start();
+      client = writes.client();
+      repository = MealRepository(client: client, writeTimeout: _writeTimeout);
+    });
+
+    tearDown(() async {
+      await client.dispose();
+      await writes.close();
+    });
+
+    test('待つ上限の既定は recordWriteTimeout（20 秒）', () {
+      expect(MealRepository(client: client).writeTimeout, recordWriteTimeout);
+    });
+
+    test(
+        '作成: 端末で決めた id・client_id・区分・内容・写真・source=manual を送り、'
+        '日時（「今」）・推定の列・message_id・created_at・updated_at は送らない', () async {
+      writes.respond(
+        _mealPath,
+        _mealRow(id: _recordId, recordedAt: DateTime(2026, 12, 5, 7, 30)),
+        status: 201,
+        method: 'POST',
+      );
+
+      final record = await repository.createMealRecord(
+        id: _recordId,
         clientId: _clientId,
         mealType: 'breakfast',
-        recordedAt: recordedAt,
+        notes: '鮭とごはん',
+        images: ['$_clientId/photo-1.jpg'],
       );
 
-      final request = server().requests.single;
+      expect(record.id, _recordId);
+      final request = writes.requests.single;
       expect(request.method, 'POST');
       expect(request.path, _mealPath);
-      final body = request.body as Map<String, dynamic>;
-      expect(body['recorded_at'], _utc(recordedAt));
-      expect(body['client_id'], _clientId);
-      expect(body['meal_type'], 'breakfast');
-      expect(body['source'], 'manual');
+      expect(request.query['select'], '*');
+      // 「今」はサーバーの now() にする（端末の時計に頼らない）。推定していなければ推定の列は既定のまま
+      expect(request.body, {
+        'id': _recordId,
+        'client_id': _clientId,
+        'meal_type': 'breakfast',
+        'notes': '鮭とごはん',
+        'images': ['$_clientId/photo-1.jpg'],
+        'source': 'manual',
+      });
     });
 
-    test('作成: 記録日時を省くと、今の時刻を時差付きの UTC で書く', () async {
-      server().respond(_mealPath, _mealRow(recordedAt: DateTime.now()));
-
-      final before = DateTime.now();
-      await MealRepository().createMealRecord(
-        clientId: _clientId,
-        mealType: 'lunch',
-      );
-      final after = DateTime.now();
-
-      final body = server().requests.single.body as Map<String, dynamic>;
-      final sent = body['recorded_at'] as String;
-      // Z の無い文字列は、Dart では端末のローカル時刻として読めてしまうので、Z を先に確かめる
-      expect(sent, endsWith('Z'));
-      final sentAt = DateTime.parse(sent);
-      expect(sentAt.isBefore(before), isFalse);
-      expect(sentAt.isAfter(after), isFalse);
-    });
-
-    test('更新: 渡した記録日時を時差付きの UTC で書く（行は id で絞る）', () async {
-      final recordedAt = DateTime(2026, 11, 29, 8, 59);
-      server().respond(
+    test('作成: 日時を選んだときは、端末のローカルの日時を時差付きの UTC（末尾 Z）で送る', () async {
+      // 日本の端末では UTC で前日の 15:30 になる時刻
+      final recordedAt = DateTime(2026, 11, 29, 0, 30);
+      writes.respond(
         _mealPath,
-        _mealRow(id: 'meal-9', recordedAt: recordedAt),
+        _mealRow(id: _recordId, recordedAt: recordedAt),
+        status: 201,
+        method: 'POST',
       );
 
-      await MealRepository().updateMealRecord(
-        id: 'meal-9',
+      final record = await repository.createMealRecord(
+        id: _recordId,
+        clientId: _clientId,
+        mealType: 'snack',
         recordedAt: recordedAt,
       );
 
-      final request = server().requests.single;
+      final body = writes.requests.single.body! as Map<String, dynamic>;
+      // Z の無い文字列は、Dart では端末のローカル時刻として読めてしまうので、Z を先に確かめる
+      expect(body['recorded_at'], endsWith('Z'));
+      expect(body['recorded_at'], _utc(recordedAt));
+      expect(record.recordedAt.isAtSameMomentAs(recordedAt), isTrue);
+    });
+
+    test('作成: AI で推定したときは、推定の列をそのまま足し、ai_source も読む', () async {
+      final estimate = <String, dynamic>{
+        'calories': 520.0,
+        'protein_g': 28.5,
+        'fat_g': 12.0,
+        'carbs_g': 70.0,
+        'ai_foods': [
+          {
+            'name': '鮭の塩焼き',
+            'calories': 200.0,
+            'protein_g': 22.0,
+            'fat_g': 11.0,
+            'carbs_g': 0.0,
+          },
+          {
+            'name': 'ごはん',
+            'calories': 320.0,
+            'protein_g': 6.5,
+            'fat_g': 1.0,
+            'carbs_g': 70.0,
+          },
+        ],
+        'estimated_by_ai': true,
+        'ai_source': 'photo',
+      };
+      writes.respond(
+        _mealPath,
+        {
+          ..._mealRow(id: _recordId, recordedAt: DateTime(2026, 12, 5, 7, 30)),
+          ...estimate,
+        },
+        status: 201,
+        method: 'POST',
+      );
+
+      final record = await repository.createMealRecord(
+        id: _recordId,
+        clientId: _clientId,
+        mealType: 'breakfast',
+        images: ['$_clientId/ai/photo-1.jpg'],
+        estimateColumns: estimate,
+      );
+
+      expect(writes.requests.single.body, {
+        'id': _recordId,
+        'client_id': _clientId,
+        'meal_type': 'breakfast',
+        'notes': null,
+        'images': ['$_clientId/ai/photo-1.jpg'],
+        'source': 'manual',
+        ...estimate,
+      });
+      expect(record.estimatedByAi, isTrue);
+      expect(record.calories, 520);
+      expect(record.aiFoods?.map((f) => f.name), ['鮭の塩焼き', 'ごはん']);
+      expect(record.aiSource, 'photo');
+    });
+
+    test(
+        '作成: 推定の列ではないキー（source・message_id など）が estimateColumns にあれば ArgumentError（送らない）',
+        () async {
+      for (final column in ['source', 'message_id', 'notes', 'recorded_at']) {
+        await expectLater(
+          repository.createMealRecord(
+            id: _recordId,
+            clientId: _clientId,
+            mealType: 'lunch',
+            estimateColumns: {'calories': 500.0, column: null},
+          ),
+          throwsArgumentError,
+          reason: column,
+        );
+      }
+      expect(writes.requests, isEmpty);
+    });
+
+    test('作成: 応答が無ければ、上限（writeTimeout）で TimeoutException', () async {
+      writes.hang(_mealPath, method: 'POST');
+
+      await expectLater(
+        repository.createMealRecord(
+          id: _recordId,
+          clientId: _clientId,
+          mealType: 'lunch',
+          notes: 'うどん',
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+    });
+
+    test('更新: 渡した列だけを送り（null は空にする）、行は id で絞る', () async {
+      writes.respond(
+        _mealPath,
+        _mealRow(id: _recordId, recordedAt: DateTime(2026, 12, 5, 7, 30)),
+        method: 'PATCH',
+      );
+
+      await repository.updateMealRecordColumns(_recordId, {
+        'meal_type': 'lunch',
+        'notes': null,
+        'images': ['$_clientId/photo-2.jpg'],
+      });
+
+      final request = writes.requests.single;
       expect(request.method, 'PATCH');
       expect(request.path, _mealPath);
-      expect(request.query['id'], 'eq.meal-9');
+      expect(request.query['id'], 'eq.$_recordId');
+      expect(request.body, {
+        'meal_type': 'lunch',
+        'notes': null,
+        'images': ['$_clientId/photo-2.jpg'],
+      });
+    });
+
+    test('更新: 渡した記録日時を時差付きの UTC で書く', () async {
+      final recordedAt = DateTime(2026, 11, 29, 8, 59);
+      writes.respond(
+        _mealPath,
+        _mealRow(id: _recordId, recordedAt: recordedAt),
+        method: 'PATCH',
+      );
+
+      await repository.updateMealRecordColumns(
+        _recordId,
+        {'recorded_at': recordedAt},
+      );
+
+      final request = writes.requests.single;
+      expect(request.query['id'], 'eq.$_recordId');
       expect(request.body, {'recorded_at': _utc(recordedAt)});
+    });
+
+    test('削除: 行を id で絞って DELETE する', () async {
+      writes.respond(_mealPath, null, status: 204, method: 'DELETE');
+
+      await repository.deleteMealRecord(_recordId);
+
+      final request = writes.requests.single;
+      expect(request.method, 'DELETE');
+      expect(request.path, _mealPath);
+      expect(request.query['id'], 'eq.$_recordId');
     });
   });
 }

@@ -13,25 +13,28 @@ import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/me
 import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/record_date_format.dart';
 import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/record_month_card.dart';
 import 'package:fit_connect_mobile/features/meal_records/providers/meal_records_provider.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/meal_record_sheet.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_entry_button.dart';
 import 'package:fit_connect_mobile/shared/models/period_filter.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
 
 /// 記録タブの「食事」。正本は `record-screens.js` の `MealsTab`。
 ///
-/// 上から: 期間の切り替え（今日 / 今週 / 今月 / 全期間）→ 今日の食事 → 今週の記録 → 月カード →
-/// 「記録一覧」→ 食事カード。
+/// 上から: 「食事を記録」（記録のシートを開く）→ 期間の切り替え（今日 / 今週 / 今月 / 全期間）→
+/// 今日の食事 → 今週の記録 → 月カード → 「記録一覧」→ 食事カード。
 ///
 /// - 3 枚のカード（今日の食事・今週・月）は期間の選択に関わらず常に出す（正本の構成）。
 ///   選んだ期間で変わるのは「記録一覧」
 /// - 月カードの前の月・次の月で月を移すと、「今月」を選んでいるときの一覧もその月になる
 /// - 食事の写真は押すと全画面で見られる。AI が推定した栄養には「推定」と書く
+/// - 食事の記録は、このタブの記録のシート（直接記録）とメッセージ（#食事）から入る。直接記録した行
+///   （`source == 'manual'`）のカードだけ押せ、押すと編集のシート（区分・内容・写真・日時を直す・削除する）。
+///   メッセージから入った行は押せない（「メッセージから」と小さく出す）
+/// - 記録が無いときは「記録する」（記録のシートを開く）
 /// - 枠（見出し・サブタブ）は記録タブ側。ここは 1 ページぶんの本文
 class MealRecordScreen extends ConsumerStatefulWidget {
-  /// 記録がまだ無いときの「メッセージから記録する」を押したとき（メッセージタブへ移る）。
-  /// null なら入口は出さず、文言だけ
-  final VoidCallback? onOpenMessages;
-
-  const MealRecordScreen({super.key, this.onOpenMessages});
+  const MealRecordScreen({super.key});
 
   @override
   ConsumerState<MealRecordScreen> createState() => _MealRecordScreenState();
@@ -56,6 +59,13 @@ class _MealRecordScreenState extends ConsumerState<MealRecordScreen> {
     _currentMonth = DateTime(now.year, now.month, 1);
   }
 
+  /// 食事の記録のシート（作成）を開く。保存のあとの読み直しは service が行う
+  void _openCreateSheet() => showMealRecordSheet(context);
+
+  /// 直接記録した [record] の編集のシートを開く
+  void _openEditSheet(MealRecord record) =>
+      showMealRecordSheet(context, editing: record);
+
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
@@ -72,6 +82,7 @@ class _MealRecordScreenState extends ConsumerState<MealRecordScreen> {
         ref.watch(mealRecordsProvider(period: PeriodFilter.today));
 
     final header = <Widget>[
+      RecordEntryButton(kind: RecordKind.meal, onPressed: _openCreateSheet),
       FcSegmentedControl<PeriodFilter>(
         items: [
           for (final period in _periods)
@@ -106,15 +117,20 @@ class _MealRecordScreenState extends ConsumerState<MealRecordScreen> {
       final records = recordsAsync.requireValue;
       if (records.isEmpty) {
         return _ListBody.single(
-          _MealEmptyMessage(onOpenMessages: widget.onOpenMessages),
+          _MealEmptyMessage(onAddRecord: _openCreateSheet),
         );
       }
       return _ListBody(
         count: records.length,
-        builder: (context, index) => MealCard(
-          key: ValueKey(records[index].id),
-          record: records[index],
-        ),
+        builder: (context, index) {
+          final record = records[index];
+          // 押せるのは直接記録した行だけ（MealCard が source で決める）
+          return MealCard(
+            key: ValueKey(record.id),
+            record: record,
+            onEdit: () => _openEditSheet(record),
+          );
+        },
       );
     }
     if (recordsAsync.hasError) {
@@ -170,22 +186,21 @@ class _MealRecordList extends StatelessWidget {
   }
 }
 
-/// 記録がないとき。メッセージから記録できることを伝える
+/// 記録がないとき。「記録する」で記録のシートを開く
 class _MealEmptyMessage extends StatelessWidget {
-  const _MealEmptyMessage({this.onOpenMessages});
+  const _MealEmptyMessage({this.onAddRecord});
 
-  /// 「メッセージから記録する」（メッセージタブへ移る）。null なら入口は出さない
-  final VoidCallback? onOpenMessages;
+  /// 「記録する」（記録のシートを開く）。null なら出さない
+  final VoidCallback? onAddRecord;
 
   @override
   Widget build(BuildContext context) {
     return FcStateMessage.empty(
       title: 'まだ記録がありません',
-      message: 'メッセージで「#食事 昼食 鶏むね肉のグリル」のように送ると、'
-          'ここに記録が並びます。',
-      actionLabel: onOpenMessages == null ? null : 'メッセージから記録する',
-      actionIcon: LucideIcons.messageCircle,
-      onAction: onOpenMessages,
+      message: '食事を記録すると、ここに記録が並びます。',
+      actionLabel: onAddRecord == null ? null : '記録する',
+      actionIcon: LucideIcons.plus,
+      onAction: onAddRecord,
     );
   }
 }
@@ -261,6 +276,7 @@ Widget _previewScreen({
     double? protein,
     double? fat,
     double? carbs,
+    String source = 'message',
   }) =>
       MealRecord(
         id: id,
@@ -273,14 +289,15 @@ Widget _previewScreen({
         carbsG: carbs,
         estimatedByAi: calories != null,
         recordedAt: recordedAt,
-        source: 'message',
+        source: source,
         createdAt: recordedAt,
         updatedAt: recordedAt,
       );
 
+  // 直接記録（押せる・右に矢印）とメッセージの行（「メッセージから」）を混ぜる
   final records = [
     meal('1', 'lunch', at(12, 30), '鶏むね肉のグリル定食',
-        calories: 640, protein: 38, fat: 18, carbs: 82),
+        calories: 640, protein: 38, fat: 18, carbs: 82, source: 'manual'),
     meal('2', 'breakfast', at(8, 10), 'ごはん・卵・ヨーグルト',
         calories: 520, protein: 27, fat: 14, carbs: 70),
   ];
@@ -303,6 +320,7 @@ Widget _previewScreen({
   };
 
   final header = <Widget>[
+    RecordEntryButton(kind: RecordKind.meal, onPressed: () {}),
     FcSegmentedControl<PeriodFilter>(
       items: const [
         FcSegmentedItem(value: PeriodFilter.today, label: '今日'),
@@ -331,11 +349,11 @@ Widget _previewScreen({
   if (loading) {
     body = _ListBody(count: 2, builder: (_, __) => const _MealCardSkeleton());
   } else if (empty) {
-    body = _ListBody.single(_MealEmptyMessage(onOpenMessages: () {}));
+    body = _ListBody.single(_MealEmptyMessage(onAddRecord: () {}));
   } else {
     body = _ListBody(
       count: records.length,
-      builder: (_, i) => MealCard(record: records[i]),
+      builder: (_, i) => MealCard(record: records[i], onEdit: () {}),
     );
   }
 

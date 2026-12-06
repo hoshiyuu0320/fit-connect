@@ -15,6 +15,7 @@ import 'package:fit_connect_mobile/features/workout/models/workout_assignment_ex
 import 'package:fit_connect_mobile/features/workout/models/workout_assignment_model.dart';
 import 'package:fit_connect_mobile/features/workout/presentation/workout_completion_message.dart';
 import 'package:fit_connect_mobile/features/workout/providers/workout_provider.dart';
+import 'package:fit_connect_mobile/shared/data/record_write.dart';
 import 'package:fit_connect_mobile/shared/models/period_filter.dart';
 
 /// 運動の画面テスト用の偽リポジトリ（Supabase に出ない）。本物と同じ向きで期間を絞る。
@@ -96,29 +97,25 @@ class FakeExerciseRepository implements ExerciseRepository {
   Future<int> getWeeklyExerciseCount(String clientId) async => 0;
 
   @override
+  Duration get writeTimeout => recordWriteTimeout;
+
+  @override
   Future<ExerciseRecord> createExerciseRecord({
+    required String id,
     required String clientId,
     required String exerciseType,
     String? memo,
-    List<String>? images,
     int? duration,
-    double? distance,
     double? calories,
     DateTime? recordedAt,
   }) =>
       throw UnimplementedError();
 
   @override
-  Future<ExerciseRecord> updateExerciseRecord({
-    required String id,
-    String? exerciseType,
-    String? memo,
-    List<String>? images,
-    int? duration,
-    double? distance,
-    double? calories,
-    DateTime? recordedAt,
-  }) =>
+  Future<ExerciseRecord> updateExerciseRecordColumns(
+    String id,
+    Map<String, Object?> changes,
+  ) =>
       throw UnimplementedError();
 
   @override
@@ -301,7 +298,8 @@ DateTime thisWeekAt(int offset, int hour, int minute) {
   return DateTime(monday.year, monday.month, monday.day + offset, hour, minute);
 }
 
-/// 縦に長い画面（一覧の下の方まで作られるように）で pump する
+/// 縦に長い画面（一覧の下の方まで作られるように）で pump する。
+/// [overrides] は記録のシートを開くテスト用（書き込みのサービス・トレーナーの id など）
 Future<void> pumpExerciseScreen(
   WidgetTester tester,
   Widget screen, {
@@ -310,6 +308,7 @@ Future<void> pumpExerciseScreen(
   Brightness brightness = Brightness.light,
   double textScale = 1.0,
   Size size = const Size(390, 2600),
+  List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
@@ -322,6 +321,7 @@ Future<void> pumpExerciseScreen(
         currentClientIdProvider.overrideWith((ref) => 'client-1'),
         exerciseRepositoryProvider.overrideWithValue(exercises),
         workoutRepositoryProvider.overrideWithValue(workouts),
+        ...overrides,
       ],
       child: MaterialApp(
         theme: AppTheme.lightTheme,

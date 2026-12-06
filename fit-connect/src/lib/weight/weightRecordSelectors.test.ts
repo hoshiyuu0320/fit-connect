@@ -5,6 +5,7 @@ import {
   latestWeightRecord,
   recentWeightRecordsWithChange,
   weightChangeSince,
+  weightRecordComment,
 } from '@/lib/weight/weightRecordSelectors'
 
 function rec(id: string, recordedAt: string, weight: number): WeightRecord {
@@ -200,5 +201,23 @@ describe('入力を変更しない', () => {
     expect(() => weightChangeSince(frozen, NOW)).not.toThrow()
     expect(frozen.map((r) => r.id)).toEqual(before)
     expect(latestWeightRecord(frozen)?.weight).toBe(67)
+  })
+})
+
+describe('weightRecordComment', () => {
+  const base = rec('a', '2026-01-01T00:00:00Z', 60)
+  it('直接記録の「2回目」は欠けない', () => {
+    expect(weightRecordComment({ ...base, source: 'manual', notes: '2回目' })).toBe('2回目')
+  })
+  it('メッセージ由来は先頭の数値と kg を除く', () => {
+    expect(weightRecordComment({ ...base, source: 'message', notes: '65.2kg 朝イチ' })).toBe('朝イチ')
+  })
+  it('source 不明は消さない', () => {
+    expect(weightRecordComment({ ...base, notes: '65.2 朝イチ' })).toBe('65.2 朝イチ')
+  })
+  it('null・空は null', () => {
+    expect(weightRecordComment({ ...base, source: 'message', notes: null })).toBeNull()
+    expect(weightRecordComment({ ...base, source: 'manual', notes: '  ' })).toBeNull()
+    expect(weightRecordComment({ ...base, source: 'message', notes: '65.2kg' })).toBeNull()
   })
 })

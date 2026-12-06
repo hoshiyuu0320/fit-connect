@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import 'package:fit_connect_mobile/core/theme/app_colors.dart';
+import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
 import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
 import 'package:fit_connect_mobile/core/theme/app_theme.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
@@ -12,6 +14,10 @@ import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
 /// 上から: 見出し（アイコン + 種別、右に日時）→ 題名（17 / 500）→ ノート（16・任意）→
 /// 補足（13・textSecondary・任意。「消費 320 kcal · メッセージから」）。
 /// 種類ごとのカード色・絵文字は使わず、アイコンと言葉で区別する。
+///
+/// [onTap] を渡すとカード全体が押せる（直接記録した運動の記録の編集）。押せるカードは日時の右に
+/// 矢印（chevron）を出し、読み上げはカード全体を 1 つのボタン（[semanticLabel]）にまとめる。
+/// 押せないカード（メッセージから入った記録・プランの完了）は今のまま
 class ExerciseEntryCard extends StatelessWidget {
   const ExerciseEntryCard({
     super.key,
@@ -21,6 +27,8 @@ class ExerciseEntryCard extends StatelessWidget {
     required this.title,
     this.note,
     this.meta,
+    this.onTap,
+    this.semanticLabel,
   });
 
   /// 見出しのアイコン（筋トレ = dumbbell、有酸素 = footprints）
@@ -41,12 +49,22 @@ class ExerciseEntryCard extends StatelessWidget {
   /// 補足（「消費 320 kcal · メッセージから」）
   final String? meta;
 
+  /// 押したとき（直接記録した運動の記録の編集を開く）。null なら押せない
+  final VoidCallback? onTap;
+
+  /// 押せるときの読み上げ（カードの中身をまとめたもの。例「筋トレ、12月5日（金）19:30、スクワット。編集する」）。
+  /// null なら中の文字をそのまま読む。押せないカードでは使わない
+  final String? semanticLabel;
+
   @override
   Widget build(BuildContext context) {
     final noteText = note?.trim();
     final metaText = meta?.trim();
+    final tappable = onTap != null;
 
     return FcCard(
+      onTap: onTap,
+      semanticLabel: tappable ? semanticLabel : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -54,7 +72,8 @@ class ExerciseEntryCard extends StatelessWidget {
           FcCardHead(
             icon: icon,
             label: type,
-            note: time,
+            note: tappable ? null : time,
+            trailing: tappable ? _TimeWithChevron(time: time) : null,
             bottomSpacing: 4,
           ),
           Text(title, style: AppTextStyles.exerciseName(context)),
@@ -71,6 +90,46 @@ class ExerciseEntryCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(metaText, style: AppTextStyles.supplement(context)),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 押せるカードの見出しの右側（日時と矢印）。
+///
+/// 日時は [FcCardHead] の補足と同じ書き方（13 / textSecondary・右寄せ・幅は行の半分まで。長ければ折り返す）。
+/// 矢印は一覧の行（`FcListRow`）と同じ chevron（16 / textSecondary）。読み上げはカードがまとめるので出さない
+class _TimeWithChevron extends StatelessWidget {
+  const _TimeWithChevron({required this.time});
+
+  final String time;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.5,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              time,
+              textAlign: TextAlign.end,
+              style: AppTextStyles.supplement(context),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          ExcludeSemantics(
+            child: Icon(
+              LucideIcons.chevronRight,
+              size: 16,
+              color: colors.textSecondary,
+            ),
+          ),
         ],
       ),
     );
@@ -103,17 +162,28 @@ Widget _previewApp(Brightness brightness, double textScale, Widget child) {
   );
 }
 
-Widget _previewCards() => const Column(
+/// メッセージから入った記録（押せない）・直接記録した記録（押せる。日時の右に矢印）・プランの完了（押せない）
+Widget _previewCards() => Column(
       children: [
-        ExerciseEntryCard(
+        const ExerciseEntryCard(
           icon: LucideIcons.footprints,
           type: '有酸素',
           time: '9月12日（土）18:20',
           title: 'ランニング 5.0 km · 30分',
           meta: '消費 320 kcal · メッセージから',
         ),
-        SizedBox(height: 16),
+        const SizedBox(height: 16),
         ExerciseEntryCard(
+          icon: LucideIcons.dumbbell,
+          type: '筋トレ',
+          time: '9月11日（金）21:00',
+          title: 'スクワット 3セット',
+          meta: '消費 200 kcal',
+          onTap: () {},
+          semanticLabel: '筋トレ、9月11日（金）21:00、スクワット 3セット、消費 200 kcal。編集する',
+        ),
+        const SizedBox(height: 16),
+        const ExerciseEntryCard(
           icon: LucideIcons.dumbbell,
           type: 'プランの完了',
           time: '9月9日（水）',
@@ -135,3 +205,7 @@ Widget previewExerciseEntryCardDark() =>
 @Preview(name: 'ExerciseEntryCard - 文字拡大 1.35')
 Widget previewExerciseEntryCardLargeText() =>
     _previewApp(Brightness.light, 1.35, _previewCards());
+
+@Preview(name: 'ExerciseEntryCard - 文字 2.0（押せるカードの日時と矢印が折り返す）')
+Widget previewExerciseEntryCardExtraLargeText() =>
+    _previewApp(Brightness.light, 2.0, _previewCards());

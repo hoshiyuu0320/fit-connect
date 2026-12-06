@@ -34,60 +34,6 @@ class MealRecords extends _$MealRecords {
       endDate: endDate,
     );
   }
-
-  /// 食事記録を追加
-  Future<void> addRecord({
-    required String mealType,
-    String? notes,
-    List<String>? images,
-    double? calories,
-    DateTime? recordedAt,
-  }) async {
-    final clientId = ref.read(currentClientIdProvider);
-    if (clientId == null) throw Exception('Client not found');
-
-    final repository = ref.read(mealRepositoryProvider);
-    await repository.createMealRecord(
-      clientId: clientId,
-      mealType: mealType,
-      notes: notes,
-      images: images,
-      calories: calories,
-      recordedAt: recordedAt,
-    );
-
-    ref.invalidateSelf();
-  }
-
-  /// 食事記録を更新
-  Future<void> updateRecord({
-    required String id,
-    String? mealType,
-    String? notes,
-    List<String>? images,
-    double? calories,
-    DateTime? recordedAt,
-  }) async {
-    final repository = ref.read(mealRepositoryProvider);
-    await repository.updateMealRecord(
-      id: id,
-      mealType: mealType,
-      notes: notes,
-      images: images,
-      calories: calories,
-      recordedAt: recordedAt,
-    );
-
-    ref.invalidateSelf();
-  }
-
-  /// 食事記録を削除
-  Future<void> deleteRecord(String id) async {
-    final repository = ref.read(mealRepositoryProvider);
-    await repository.deleteMealRecord(id);
-
-    ref.invalidateSelf();
-  }
 }
 
 /// 今日の食事記録数を取得するProvider

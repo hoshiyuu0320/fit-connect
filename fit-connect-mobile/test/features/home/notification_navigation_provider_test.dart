@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fit_connect_mobile/features/home/providers/notification_navigation_provider.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
 
 /// 通知を押したときの「開く先」の要求（notificationNavigationProvider）のテスト。
 void main() {
@@ -21,17 +22,19 @@ void main() {
   });
 
   test('request で置き、consume で取り出すと消える', () {
-    notifier().request(const OpenMessagesWithDraft('#体重 '));
+    notifier().request(const OpenRecordSheet(kind: RecordKind.weight));
     expect(container.read(notificationNavigationProvider),
-        const OpenMessagesWithDraft('#体重 '));
+        const OpenRecordSheet(kind: RecordKind.weight));
 
-    expect(notifier().consume(), const OpenMessagesWithDraft('#体重 '));
+    expect(
+        notifier().consume(), const OpenRecordSheet(kind: RecordKind.weight));
     expect(container.read(notificationNavigationProvider), isNull);
     expect(notifier().consume(), isNull);
   });
 
   test('実行前に次の要求が来たら、新しい要求に置き換える', () {
-    notifier().request(const OpenMessagesWithDraft('#食事:朝食 '));
+    notifier().request(
+        const OpenRecordSheet(kind: RecordKind.meal, mealType: 'breakfast'));
     notifier().request(const OpenPlanTab());
 
     expect(notifier().consume(), const OpenPlanTab());
@@ -54,44 +57,67 @@ void main() {
       (previous, next) => changes.add(next),
     );
 
-    notifier().request(const OpenMessagesWithDraft('#食事:夕食 '));
+    notifier().request(
+        const OpenRecordSheet(kind: RecordKind.meal, mealType: 'dinner'));
     notifier().consume();
     // 何も無いときの consume は知らせない
     notifier().consume();
 
-    expect(changes, [const OpenMessagesWithDraft('#食事:夕食 '), null]);
+    expect(changes, [
+      const OpenRecordSheet(kind: RecordKind.meal, mealType: 'dinner'),
+      null,
+    ]);
   });
 
-  test('要求の比較は中身で行う', () {
-    expect(const OpenMessagesWithDraft('#体重 '),
-        OpenMessagesWithDraft(['#体重', ' '].join()));
-    expect(const OpenMessagesWithDraft('#体重 '),
-        isNot(const OpenMessagesWithDraft('#食事:昼食 ')));
-    expect(const OpenPlanTab(), isNot(const OpenMessagesWithDraft('')));
+  test('要求の比較は中身（種類と区分）で行う', () {
+    // const でない（別の）インスタンスでも、中身が同じなら等しい
+    final dinner =
+        OpenRecordSheet(kind: RecordKind.meal, mealType: ['din', 'ner'].join());
+    expect(const OpenRecordSheet(kind: RecordKind.meal, mealType: 'dinner'),
+        dinner);
+    expect(
+      const OpenRecordSheet(kind: RecordKind.meal, mealType: 'dinner').hashCode,
+      dinner.hashCode,
+    );
+    // 区分・種類が違えば別
+    expect(const OpenRecordSheet(kind: RecordKind.meal, mealType: 'dinner'),
+        isNot(const OpenRecordSheet(kind: RecordKind.meal, mealType: 'lunch')));
+    expect(const OpenRecordSheet(kind: RecordKind.meal),
+        isNot(const OpenRecordSheet(kind: RecordKind.weight)));
+    expect(const OpenPlanTab(),
+        isNot(const OpenRecordSheet(kind: RecordKind.exercise)));
+    expect(
+      const OpenRecordSheet(kind: RecordKind.meal, mealType: 'dinner')
+          .toString(),
+      'OpenRecordSheet(kind: meal, mealType: dinner)',
+    );
   });
 
   /// 通知タップ（NotificationService が payload を ':' で分けた type と id）→ 開く先
   group('notificationNavigationRequestFor', () {
-    test('体重・食事のリマインダーは、メッセージタブを入力欄にタグ入りで開く', () {
+    test('体重のリマインダーは、記録タブの体重の記録のシートを開く', () {
       expect(
         notificationNavigationRequestFor(
             'record_reminder', 'weight@202611070730'),
-        const OpenMessagesWithDraft('#体重 '),
+        const OpenRecordSheet(kind: RecordKind.weight),
       );
+    });
+
+    test('朝食・昼食・夕食のリマインダーは、食事の記録のシートを通知の区分で開く', () {
       expect(
         notificationNavigationRequestFor(
             'record_reminder', 'breakfast@202611070900'),
-        const OpenMessagesWithDraft('#食事:朝食 '),
+        const OpenRecordSheet(kind: RecordKind.meal, mealType: 'breakfast'),
       );
       expect(
         notificationNavigationRequestFor(
             'record_reminder', 'lunch@202611071300'),
-        const OpenMessagesWithDraft('#食事:昼食 '),
+        const OpenRecordSheet(kind: RecordKind.meal, mealType: 'lunch'),
       );
       expect(
         notificationNavigationRequestFor(
             'record_reminder', 'dinner@202611072000'),
-        const OpenMessagesWithDraft('#食事:夕食 '),
+        const OpenRecordSheet(kind: RecordKind.meal, mealType: 'dinner'),
       );
     });
 
@@ -105,7 +131,7 @@ void main() {
 
     test('時刻の部分が無くても項目で決める', () {
       expect(notificationNavigationRequestFor('record_reminder', 'dinner'),
-          const OpenMessagesWithDraft('#食事:夕食 '));
+          const OpenRecordSheet(kind: RecordKind.meal, mealType: 'dinner'));
     });
 
     test('知らない項目・id なしは何もしない', () {

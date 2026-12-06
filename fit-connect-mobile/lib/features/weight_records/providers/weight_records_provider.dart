@@ -28,52 +28,6 @@ class WeightRecords extends _$WeightRecords {
       period: period,
     );
   }
-
-  /// 体重記録を追加
-  Future<void> addRecord({
-    required double weight,
-    String? notes,
-    DateTime? recordedAt,
-  }) async {
-    final clientId = ref.read(currentClientIdProvider);
-    if (clientId == null) throw Exception('Client not found');
-
-    final repository = ref.read(weightRepositoryProvider);
-    await repository.createWeightRecord(
-      clientId: clientId,
-      weight: weight,
-      notes: notes,
-      recordedAt: recordedAt,
-    );
-
-    ref.invalidateSelf();
-  }
-
-  /// 体重記録を更新
-  Future<void> updateRecord({
-    required String id,
-    double? weight,
-    String? notes,
-    DateTime? recordedAt,
-  }) async {
-    final repository = ref.read(weightRepositoryProvider);
-    await repository.updateWeightRecord(
-      id: id,
-      weight: weight,
-      notes: notes,
-      recordedAt: recordedAt,
-    );
-
-    ref.invalidateSelf();
-  }
-
-  /// 体重記録を削除
-  Future<void> deleteRecord(String id) async {
-    final repository = ref.read(weightRepositoryProvider);
-    await repository.deleteWeightRecord(id);
-
-    ref.invalidateSelf();
-  }
 }
 
 /// 最新の体重記録を取得するProvider

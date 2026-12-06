@@ -1,17 +1,42 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
 import 'package:fit_connect_mobile/features/meal_records/presentation/screens/meal_record_screen.dart';
 import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/meal_card.dart';
 import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/meal_summary_card.dart';
 import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/meal_week_calendar.dart';
 import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/record_month_card.dart';
+import 'package:fit_connect_mobile/features/quick_record/data/record_photo_storage.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/meal_record_sheet.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_entry_button.dart';
+import 'package:fit_connect_mobile/features/quick_record/providers/record_write_service.dart';
+import 'package:fit_connect_mobile/features/subscription/providers/ai_features_enabled_provider.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
 
+import '../../../quick_record/fakes.dart';
 import '../meal_test_support.dart';
+
+/// 記録のシートが使うプロバイダー（書き込みは [service] に、写真は偽物、担当トレーナーはいる、AI は使えない）
+List<Override> _sheetOverrides(FakeRecordWriteService service) => [
+      recordWriteServiceProvider.overrideWithValue(service),
+      recordPhotoStorageProvider.overrideWithValue(FakeRecordPhotoStorage()),
+      currentTrainerIdProvider.overrideWithValue('trainer-1'),
+      aiFeaturesEnabledProvider.overrideWith((ref) async => false),
+    ];
+
+Finder get _sheet => find.byType(MealRecordSheet);
+
+/// シートの入力欄（見出しで探す）
+Finder _sheetField(String label) => find.descendant(
+      of: find.byWidgetPredicate((w) => w is FcTextField && w.label == label),
+      matching: find.byType(TextField),
+    );
 
 void main() {
   final lunch = testMeal(
@@ -186,7 +211,7 @@ void main() {
       expect(find.text('鶏むね肉のグリル定食'), findsOneWidget);
     });
 
-    testWidgets('記録が無いときは「まだ記録がありません」とメッセージからの記録の案内', (tester) async {
+    testWidgets('記録が無いときは「まだ記録がありません」と「食事を記録すると、ここに記録が並びます。」', (tester) async {
       await pumpMealScreen(
         tester,
         const MealRecordScreen(),
@@ -194,49 +219,191 @@ void main() {
       );
 
       expect(find.text('まだ記録がありません'), findsOneWidget);
-      expect(find.textContaining('メッセージ'), findsOneWidget);
+      expect(find.text('食事を記録すると、ここに記録が並びます。'), findsOneWidget);
+      // メッセージへの入口とタグの書き方の案内は無くした
+      expect(find.textContaining('メッセージ'), findsNothing);
+      expect(find.textContaining('#食事'), findsNothing);
+      expect(find.byIcon(LucideIcons.messageCircle), findsNothing);
       expect(find.byType(MealCard), findsNothing);
       // 今日の食事は 4 区分とも未記録
       expect(find.text('未記録'), findsNWidgets(4));
     });
 
-    group('空の状態の「メッセージから記録する」', () {
-      testWidgets('コールバックがあれば入口が出て、押すと呼ばれる', (tester) async {
-        var opened = 0;
-        await pumpMealScreen(
-          tester,
-          MealRecordScreen(onOpenMessages: () => opened++),
-          repository: FakeMealRepository(const []),
-        );
-
-        expect(find.text('メッセージから記録する'), findsOneWidget);
-        expect(find.byIcon(LucideIcons.messageCircle), findsOneWidget);
-
-        await tester.tap(find.text('メッセージから記録する'));
-        await tester.pump();
-        expect(opened, 1);
-      });
-
-      testWidgets('コールバックが null なら入口は出さず、文言だけ', (tester) async {
+    group('空の状態の「記録する」', () {
+      testWidgets('「記録する」（plus）を押すと、作成の記録のシートが開く', (tester) async {
         await pumpMealScreen(
           tester,
           const MealRecordScreen(),
           repository: FakeMealRepository(const []),
+          overrides: _sheetOverrides(FakeRecordWriteService()),
         );
 
-        expect(find.text('まだ記録がありません'), findsOneWidget);
-        expect(find.text('メッセージから記録する'), findsNothing);
-        expect(find.byIcon(LucideIcons.messageCircle), findsNothing);
+        final action = find.descendant(
+          of: find.byType(FcStateMessage),
+          matching: find.text('記録する'),
+        );
+        expect(action, findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(FcStateMessage),
+            matching: find.byIcon(LucideIcons.plus),
+          ),
+          findsOneWidget,
+        );
+        // 上の「食事を記録」も出ている
+        expect(find.byType(RecordEntryButton), findsOneWidget);
+
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+
+        expect(_sheet, findsOneWidget);
+        expect(tester.widget<MealRecordSheet>(_sheet).editing, isNull);
+        expect(find.text('食事を記録'), findsWidgets);
       });
 
-      testWidgets('記録があるときは、コールバックがあっても入口は出さない', (tester) async {
+      testWidgets('記録があるときは「記録する」を出さない', (tester) async {
         await pumpMealScreen(
           tester,
-          MealRecordScreen(onOpenMessages: () {}),
+          const MealRecordScreen(),
           repository: FakeMealRepository([lunch]),
         );
 
+        expect(find.text('まだ記録がありません'), findsNothing);
+        expect(find.text('記録する'), findsNothing);
         expect(find.text('メッセージから記録する'), findsNothing);
+      });
+    });
+
+    group('「食事を記録」（入口）', () {
+      testWidgets('期間の切り替えの上に、横幅いっぱいの「食事を記録」。押すと作成のシートが開く', (tester) async {
+        await pumpMealScreen(
+          tester,
+          const MealRecordScreen(),
+          repository: FakeMealRepository([lunch]),
+          overrides: _sheetOverrides(FakeRecordWriteService()),
+        );
+
+        final entry = find.byType(RecordEntryButton);
+        expect(entry, findsOneWidget);
+        expect(tester.widget<RecordEntryButton>(entry).kind, RecordKind.meal);
+        expect(
+          find.descendant(of: entry, matching: find.text('食事を記録')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: entry, matching: find.byIcon(LucideIcons.plus)),
+          findsOneWidget,
+        );
+        final rect = tester.getRect(entry);
+        expect(rect.bottom, lessThan(tester.getRect(find.text('今週')).top));
+        expect(rect.left, 20);
+        expect(rect.width, 350);
+        expect(rect.height, greaterThanOrEqualTo(44));
+
+        await tester.tap(entry);
+        await tester.pumpAndSettle();
+
+        expect(_sheet, findsOneWidget);
+        expect(tester.widget<MealRecordSheet>(_sheet).editing, isNull);
+        expect(find.text('記録する'), findsOneWidget);
+      });
+
+      testWidgets('シートで記録すると、閉じてタブに「記録しました」', (tester) async {
+        final service = FakeRecordWriteService();
+        await pumpMealScreen(
+          tester,
+          const MealRecordScreen(),
+          repository: FakeMealRepository([lunch]),
+          overrides: _sheetOverrides(service),
+        );
+
+        await tester.tap(find.byType(RecordEntryButton));
+        await tester.pumpAndSettle();
+        await tester.enterText(_sheetField('内容'), '鮭とごはん');
+        await tester.tap(find.text('記録する'));
+        await tester.pumpAndSettle();
+
+        final call = service.createMealCalls.single;
+        expect(call.draft.content, '鮭とごはん');
+        expect(call.imagePaths, isEmpty);
+        expect(call.recordedAt, isNull);
+        expect(_sheet, findsNothing);
+        expect(find.text('記録しました'), findsOneWidget);
+      });
+    });
+
+    group('記録一覧（直接記録した行だけ編集できる）', () {
+      final manual = testMeal(
+        'manual-1',
+        'dinner',
+        todayAt(0, 30),
+        notes: '鮭の塩焼き',
+        images: const ['user-1/photo-1.jpg'],
+        source: 'manual',
+      );
+
+      testWidgets('直接記録の行だけ右に矢印。メッセージの行は「メッセージから」で押せない', (tester) async {
+        await pumpMealScreen(
+          tester,
+          const MealRecordScreen(),
+          repository: FakeMealRepository([lunch, manual]),
+          overrides: _sheetOverrides(FakeRecordWriteService()),
+        );
+
+        MealCard cardOf(String id) => tester
+            .widgetList<MealCard>(
+              find.byType(MealCard),
+            )
+            .singleWhere((card) => card.record.id == id);
+        expect(cardOf('manual-1').editable, isTrue);
+        expect(cardOf('lunch-1').editable, isFalse);
+        expect(
+          find.descendant(
+            of: find.byType(MealCard),
+            matching: find.byIcon(LucideIcons.chevronRight),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('メッセージから'), findsOneWidget);
+
+        // メッセージの行を押しても何も開かない
+        await tester.tap(find.text('鶏むね肉のグリル定食'));
+        await tester.pumpAndSettle();
+        expect(_sheet, findsNothing);
+      });
+
+      testWidgets('直接記録の行を押すと「食事の記録を編集」が開き、元の値と写真が入っている。保存で閉じて「保存しました」',
+          (tester) async {
+        final service = FakeRecordWriteService();
+        await pumpMealScreen(
+          tester,
+          const MealRecordScreen(),
+          repository: FakeMealRepository([lunch, manual]),
+          overrides: _sheetOverrides(service),
+        );
+
+        await tester.tap(find.text('鮭の塩焼き'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('食事の記録を編集'), findsOneWidget);
+        expect(tester.widget<MealRecordSheet>(_sheet).editing, same(manual));
+        expect(
+          tester.widget<TextField>(_sheetField('内容')).controller!.text,
+          '鮭の塩焼き',
+        );
+        expect(find.bySemanticsLabel('写真 1 を削除'), findsOneWidget);
+        expect(find.text('この記録を削除'), findsOneWidget);
+
+        await tester.enterText(_sheetField('内容'), '鮭の塩焼き定食');
+        await tester.tap(find.text('保存'));
+        await tester.pumpAndSettle();
+
+        final call = service.updateMealCalls.single;
+        expect(call.original, same(manual));
+        expect(call.draft, MealDraft(mealType: 'dinner', content: '鮭の塩焼き定食'));
+        expect(call.imagePaths, ['user-1/photo-1.jpg']);
+        expect(_sheet, findsNothing);
+        expect(find.text('保存しました'), findsOneWidget);
       });
     });
 
