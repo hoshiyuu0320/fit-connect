@@ -27,7 +27,7 @@ class ExerciseRepository {
       }
     } else if (period != null && period != PeriodFilter.all) {
       final periodStart = period.getStartDate();
-      query = query.gte('recorded_at', periodStart.toIso8601String());
+      query = query.gte('recorded_at', periodStart.toUtc().toIso8601String());
     }
 
     // 運動タイプフィルタを適用
@@ -73,8 +73,8 @@ class ExerciseRepository {
         .from('exercise_records')
         .select()
         .eq('client_id', clientId)
-        .gte('recorded_at', startDate.toIso8601String())
-        .lte('recorded_at', endDate.toIso8601String())
+        .gte('recorded_at', startDate.toUtc().toIso8601String())
+        .lte('recorded_at', endDate.toUtc().toIso8601String())
         .order('recorded_at', ascending: false);
 
     final records = (response as List)
@@ -119,7 +119,8 @@ class ExerciseRepository {
           'duration': duration,
           'distance': distance,
           'calories': calories,
-          'recorded_at': (recordedAt ?? DateTime.now()).toIso8601String(),
+          'recorded_at':
+              (recordedAt ?? DateTime.now()).toUtc().toIso8601String(),
           'source': 'manual',
         })
         .select()
@@ -147,7 +148,7 @@ class ExerciseRepository {
     if (distance != null) updateData['distance'] = distance;
     if (calories != null) updateData['calories'] = calories;
     if (recordedAt != null) {
-      updateData['recorded_at'] = recordedAt.toIso8601String();
+      updateData['recorded_at'] = recordedAt.toUtc().toIso8601String();
     }
 
     final response = await _supabase
@@ -216,12 +217,16 @@ class ExerciseRepository {
     final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
     final startDate =
         DateTime(startOfWeek.year, startOfWeek.month, startOfWeek.day);
+    // 今週 = [月曜 0:00, 翌週の月曜 0:00)（端末のローカル）。recorded_at とは時差付きの UTC で比べる
+    final nextWeekStart =
+        DateTime(startDate.year, startDate.month, startDate.day + 7);
 
     final response = await _supabase
         .from('exercise_records')
         .select('id')
         .eq('client_id', clientId)
-        .gte('recorded_at', startDate.toIso8601String());
+        .gte('recorded_at', startDate.toUtc().toIso8601String())
+        .lt('recorded_at', nextWeekStart.toUtc().toIso8601String());
 
     return (response as List).length;
   }

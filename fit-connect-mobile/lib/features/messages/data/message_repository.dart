@@ -213,7 +213,7 @@ class MessageRepository {
           'content': newContent,
           'tags': newTags,
           'is_edited': true,
-          'edited_at': DateTime.now().toIso8601String(),
+          'edited_at': DateTime.now().toUtc().toIso8601String(),
         })
         .eq('id', messageId)
         .select()
