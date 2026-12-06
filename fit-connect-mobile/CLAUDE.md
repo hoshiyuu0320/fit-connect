@@ -364,6 +364,17 @@ The app supports creating records (weight, meal, exercise) from messages:
 - 「トレーナーにも送る」をオンにしたときだけ、今までどおりタグ付きのメッセージで送る（サーバーが記録を作る。直接は書かない）
 - 手入力の行だけ編集・削除できる。メッセージ・ヘルスケアからの行は読むだけ
 
+### Offline Outbox（記録のシートの送信キュー、フェーズ10.4）
+
+- 記録のシート（体重・食事・運動の作成・編集・削除）の保存は、まず端末のキュー（`lib/features/outbox/`）に書いてから送る（`RecordWriteService` → `outboxQueueProvider`・`outboxSenderProvider`）。5 秒（`recordQueueWait`）以内に届けば今までどおり、通信の失敗・返事が無いときはシートを閉じて「送信待ち」にし、アプリが前面にある間に送り直す。1 回ごとの書き込みは今までどおり `record_write.dart`
+- キューはアカウントごとの JSON（`<application support>/outbox/<uid>.json`）。食事の写真はキューに入れるときに端末へコピーし（`outbox/<uid>/photos/`）、上げる先 `<uid>/<photoId>.jpg` もそのときに決める（送り直しても同じパス。ストレージの重複は成功として扱う）
+- 二重を防ぐのは 10.2 と同じ（端末で決めた記録の id・23505 の読み直し）。「今」の作成は、1 回目は日時を送らず、2 回目からは押した時刻を `recorded_at` に送る。2 回目からの作成は前の試行で届いていたかもしれないので、INSERT のあとに値を UPDATE してから届いたとする
+- 1 回でも送った作成に削除が来たら、キューの中で消し合わずに削除に置き換える（行は「削除を送信待ち」。届いていた行をサーバーに残さないため）
+- 結果の分け方（`outbox_outcome.dart`）: 通信の失敗・時間切れ・5xx・トークンの更新の失敗はもう一度。42501・23514 などの 4xx・行が無い（PGRST116）は「送れなかった」。送れなかったものは黙って捨てず、記録のタブのダイアログで直すか消す。トークンの更新が拒まれると例外にならずに anon で送られるので、送る前と送ったあとにログイン中の uid が項目の uid と同じか確かめる
+- 記録のタブは `weightOutboxOverlay`・`mealOutboxOverlay`・`exerciseOutboxOverlay`（`outbox_display.dart`）で送信待ちの行・ラベル・件数を重ねる。グラフ・集計・ホーム・記録の連続は届いてから。リマインダーは送信待ち（待ち・送信中）の今日の作成を記録済みに数える
+- 手動のログアウト（`AuthNotifier.signOut()`）でそのアカウントのキューを消す。残ったセッションのサインアウト・期限切れでは残す
+- 「トレーナーにも送る」とチャットはまだキューに通していない（10.4 の PR2）
+
 ### Goal Achievement Logic
 
 Weight records automatically check for goal achievement:

@@ -35,6 +35,7 @@ class ClientLoadErrorView extends StatefulWidget {
     required this.onRetry,
     required this.onSignOut,
     this.autoRetryInterval = defaultAutoRetryInterval,
+    this.unsentCount = 0,
   });
 
   /// 自動再試行の既定の間隔
@@ -56,9 +57,22 @@ class ClientLoadErrorView extends StatefulWidget {
   /// 自動再試行の間隔。0 以下なら自動再試行しない
   final Duration autoRetryInterval;
 
+  /// 未送信の記録の数（送信キューの待ち・送信中・送れなかった）。1 以上なら、ログアウトの確認の本文で
+  /// ログアウトすると送られないことを伝える（[logoutConfirmationMessage]。ログアウトでキューを消すため）
+  final int unsentCount;
+
   @override
   State<ClientLoadErrorView> createState() => _ClientLoadErrorViewState();
 }
+
+/// ログアウトの確認の本文（設定のログアウトと、この画面のログアウトで同じ）。
+///
+/// 未送信の記録（送信キューの待ち・送信中・送れなかった）が [unsentCount] 件（1 以上）あれば、
+/// ログアウトすると送られないことを伝える（ログアウトでこのアカウントのキューを消す。フェーズ10.4 設計 D6）。
+/// 無ければ「ログアウトしますか？」
+String logoutConfirmationMessage(int unsentCount) => unsentCount > 0
+    ? 'まだ送っていない記録が $unsentCount 件あります。ログアウトすると、これらは送られません。'
+    : 'ログアウトしますか？';
 
 class _ClientLoadErrorViewState extends State<ClientLoadErrorView> {
   Timer? _autoRetryTimer;
@@ -113,12 +127,14 @@ class _ClientLoadErrorViewState extends State<ClientLoadErrorView> {
   }
 
   /// ログアウトの確認ダイアログを出し、「ログアウト」が選ばれたときだけ
-  /// [ClientLoadErrorView.onSignOut] を呼ぶ（文言・色は設定画面のログアウトと同じ）。
+  /// [ClientLoadErrorView.onSignOut] を呼ぶ（文言・色は設定画面のログアウトと同じ。
+  /// 本文は開いたときの [ClientLoadErrorView.unsentCount] で決める）。
   ///
   /// 確認を待つ間にこの画面が外れても（再試行が成功して差し替わった等）、
   /// 「ログアウト」が選ばれたなら呼ぶ。確認された操作を黙って捨てない。
   /// 外れたあとに実行してよいかは、呼び出し側が自分の状態で確かめる。
   Future<void> _confirmSignOut() async {
+    final message = logoutConfirmationMessage(widget.unsentCount);
     // 確認している間は自動再試行しない（成功して画面が差し替わらないように）。
     // どう閉じても（失敗しても）下ろす
     _isConfirmingSignOut = true;
@@ -128,7 +144,7 @@ class _ClientLoadErrorViewState extends State<ClientLoadErrorView> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('ログアウト'),
-          content: const Text('ログアウトしますか？'),
+          content: Text(message),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),

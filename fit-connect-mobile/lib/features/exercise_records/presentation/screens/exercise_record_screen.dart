@@ -14,6 +14,12 @@ import 'package:fit_connect_mobile/features/exercise_records/presentation/widget
 import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_week_calendar.dart';
 import 'package:fit_connect_mobile/features/exercise_records/providers/exercise_records_provider.dart';
 import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/record_date_format.dart';
+import 'package:fit_connect_mobile/features/outbox/models/outbox_item.dart';
+import 'package:fit_connect_mobile/features/outbox/presentation/outbox_display.dart';
+import 'package:fit_connect_mobile/features/outbox/presentation/outbox_failed_actions.dart';
+import 'package:fit_connect_mobile/features/outbox/presentation/widgets/outbox_failed_row.dart';
+import 'package:fit_connect_mobile/features/outbox/presentation/widgets/outbox_status_notice.dart';
+import 'package:fit_connect_mobile/features/outbox/providers/outbox_queue.dart';
 import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
 import 'package:fit_connect_mobile/features/quick_record/presentation/exercise_record_sheet.dart';
 import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_entry_button.dart';
@@ -27,11 +33,18 @@ import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
 // 一覧の 1 件（運動の記録 / プランの完了）
 // ============================================
 
+/// 運動の記録のカードを押したときの動き（行 [entry] で決める。null を返すと押せない）
+typedef _RecordTap = VoidCallback? Function(
+  OutboxListEntry<ExerciseRecord> entry,
+);
+
 /// 一覧・合計・カレンダーで同じように扱うための 1 件。
-/// 運動の記録（`exercise_records`）と、完了したプラン（`workout_assignments`）を並べて見せる。
+/// 運動の記録（`exercise_records`。一覧では送信キューの作成の項目から作った行も）と、
+/// 完了したプラン（`workout_assignments`）を並べて見せる。
 sealed class _Activity {
   const _Activity();
 
+  /// 一覧の行の key
   String get id;
 
   /// 並び替え（新しい順）に使う日時
@@ -43,17 +56,34 @@ sealed class _Activity {
   /// 消費カロリー（入力が無ければ null）
   double? get calories;
 
-  /// 一覧のカード。[onEditRecord] は直接記録した運動の記録を押したとき（編集のシートを開く）
-  Widget buildCard({ValueChanged<ExerciseRecord>? onEditRecord});
+  /// 送れなかった行か（ラベル「送れませんでした」の運動の記録の行）。一覧では期間・種類の絞り込みによらず出す。
+  /// プランの完了・届いている行のまま（[_RecordActivity.delivered]）は false
+  bool get isFailed => false;
+
+  /// 一覧のカード。[onTapOf] は運動の記録のカードを押したときの動き（null なら押せない）
+  Widget buildCard({_RecordTap? onTapOf});
 }
 
+/// 運動の記録の 1 件。[entry] は送信キューを重ねた行（送信待ちの作成の項目から作った行も同じ形）。
+/// 合計・カレンダーには、重ねる前の届いている行（[_RecordActivity.delivered]）を使う
 class _RecordActivity extends _Activity {
-  const _RecordActivity(this.record);
+  const _RecordActivity(this.entry);
 
-  final ExerciseRecord record;
+  /// 届いている行 [record] のまま（送信キューを重ねない。押せるのは直接記録した記録だけ）
+  _RecordActivity.delivered(ExerciseRecord record)
+      : entry = OutboxListEntry(
+          id: record.id,
+          record: record,
+          canEdit: record.source == 'manual',
+        );
 
+  final OutboxListEntry<ExerciseRecord> entry;
+
+  ExerciseRecord get record => entry.record;
+
+  /// 記録の id から作る（送信待ちの作成の行と、届いたあとの行で同じ key）
   @override
-  String get id => 'record-${record.id}';
+  String get id => 'record-${entry.id}';
 
   @override
   DateTime get at => record.recordedAt;
@@ -64,15 +94,16 @@ class _RecordActivity extends _Activity {
   @override
   double? get calories => record.calories;
 
-  /// 直接記録した記録（`source == 'manual'`）だけ押せる。メッセージから入った記録は押せない
   @override
-  Widget buildCard({ValueChanged<ExerciseRecord>? onEditRecord}) =>
-      ExerciseRecordCard(
+  bool get isFailed => entry.isFailed;
+
+  /// ラベルは送信キューの状態（[OutboxListEntry.label]）。押せるかは [onTapOf] が決める
+  @override
+  Widget buildCard({_RecordTap? onTapOf}) => ExerciseRecordCard(
         key: ValueKey(id),
         record: record,
-        onTap: onEditRecord != null && record.source == 'manual'
-            ? () => onEditRecord(record)
-            : null,
+        label: entry.label,
+        onTap: onTapOf?.call(entry),
       );
 }
 
@@ -95,8 +126,18 @@ class _PlanActivity extends _Activity {
 
   /// プランの完了は押せない（運動の記録ではないので、記録のシートでは直せない）
   @override
-  Widget buildCard({ValueChanged<ExerciseRecord>? onEditRecord}) =>
+  Widget buildCard({_RecordTap? onTapOf}) =>
       CompletedWorkoutCard(key: ValueKey(id), assignment: assignment);
+}
+
+/// [activities] を日時の新しい順に並べる（安定した並べ替え。同じ日時は渡した順のまま）
+List<_Activity> _newestFirst(List<_Activity> activities) {
+  final indexed = activities.indexed.toList()
+    ..sort((a, b) {
+      final byDate = b.$2.at.compareTo(a.$2.at);
+      return byDate != 0 ? byDate : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, activity) in indexed) activity];
 }
 
 /// 期間の合計（種類フィルタの影響を受けない、その期間のぜんぶ）
@@ -179,7 +220,7 @@ bool _isFromWorkoutCompletion(ExerciseRecord record) {
 /// 種類フィルタ（すべて / 筋トレ / 有酸素）→ 今週（または今月）のカレンダー → 合計 → 「記録一覧」→ 運動のカード。
 ///
 /// - 運動の種類（9 種）は、筋トレ系・有酸素系にまとめて絞り込む（対応は [ExerciseKind]）。
-///   どちらにも入らない種類（ヨガなど）は「すべて」のときだけ出る
+///   どちらにも入らない種類（ヨガなど）は「すべて」のときだけ出る（送れなかった行は除く。下の送信キュー）
 /// - 一覧・合計・カレンダーには、運動の記録に加えて完了したプランも含める（正本どおり）
 /// - ただし、ワークアウトの完了報告（メッセージ）から作られた運動の記録は出さない・数えない。
 ///   完了するとアプリが割り当てを completed にしたうえで完了報告を送り、サーバーがそれを運動の記録にもするので、
@@ -189,6 +230,20 @@ bool _isFromWorkoutCompletion(ExerciseRecord record) {
 /// - 運動の記録は、このタブの記録のシート（直接記録）・メッセージ（#運動）から入る。直接記録した記録
 ///   （`source == 'manual'`）のカードだけを押せ、押すと編集のシート（値・日時を直す・削除する）が開く。
 ///   メッセージから入った記録（「メッセージから」と小さく出す）とプランの完了は押せない
+/// - 送信キュー（フェーズ10.4 計画 Task 13）: 「運動を記録」のすぐ上に件数の知らせ（[OutboxStatusNotice]）。
+///   一覧だけに送信キューを重ねる（[exerciseOutboxOverlay]）:
+///   - 届いている行は送信待ちの値とラベルを重ねる（補足の行の先頭に「変更を送信待ち」など）
+///   - 送信待ち（待ち・送信中）の作成の行は、一覧と同じ期間・種類の絞り込みに入るものを、日時の新しい順に混ぜる
+///     （同じ日時は送信待ちの行を先に）。key は記録の id から作る（届いても同じ key）
+///   - 送れなかった行（作成の行と、送れなかった変更・削除を重ねた届いている行）は、期間・種類の絞り込みによらず
+///     出す。件数の知らせ（「送れなかった記録が N 件あります」）に数えた項目の、直す・消す行が見えなくならないように
+///     （既定の「今週」は月曜から。日曜に送れなかった作成も月曜に出す）。並びはほかの行と同じ日時の新しい順
+///   - 元の行が無い、送れなかった項目は、期間・種類によらず一覧の先頭（[OutboxFailedRow]）
+///   - 送信待ちの作成・編集の行は押すと編集のシート、削除を送信待ちの行は押せない、送れなかった行は
+///     ダイアログ（[handleOutboxFailedTap]）
+///   - 読み込みに失敗しても送信待ちの行は出す（失敗の表示の上）。記録が無くても、送信待ちの行があれば
+///     空の状態の代わりに行を出す
+///   - 合計・カレンダーには入れない（届いてから数える）
 /// - 枠（見出し・サブタブ）は記録タブ側。ここは 1 ページぶんの本文
 class ExerciseRecordScreen extends ConsumerStatefulWidget {
   const ExerciseRecordScreen({super.key});
@@ -239,9 +294,51 @@ class _ExerciseRecordScreenState extends ConsumerState<ExerciseRecordScreen> {
   /// 運動の記録のシート（作成）を開く。保存のあとの読み直しは service が行う
   void _openCreateSheet() => showExerciseRecordSheet(context);
 
-  /// 直接記録した [record] の編集のシートを開く
+  /// [record]（直接記録した記録・送信待ちの値を重ねた記録）の編集のシートを開く
   void _openEditSheet(ExerciseRecord record) =>
       showExerciseRecordSheet(context, editing: record);
+
+  /// 運動の記録の行 [entry] を押したときの動き（null なら押せない）。
+  ///
+  /// - 送れなかった行: ダイアログ（「直して送る」は、送信待ちの値を重ねた記録で同じ編集のシートを開く）
+  /// - 直接記録した行・送信待ちの作成と編集の行: 編集のシート
+  /// - 削除を送信待ちの行・メッセージから入った行: 押せない
+  VoidCallback? _onTapOf(OutboxListEntry<ExerciseRecord> entry) {
+    final item = entry.item;
+    if (entry.isFailed && item != null) {
+      return () => handleOutboxFailedTap(
+            context,
+            ref,
+            item: item,
+            onFix: () =>
+                showExerciseRecordSheet(context, editing: entry.record),
+          );
+    }
+    if (entry.canEdit) return () => _openEditSheet(entry.record);
+    return null;
+  }
+
+  /// 一覧に元の行が無い、送れなかった項目 [item] の行（押すとダイアログ。直す元の行が無いので
+  /// 「直して送る」は出さない）
+  Widget _failedWithoutRowCard(OutboxItem item) => FcRowsCard(
+        key: ValueKey('outbox-${item.id}'),
+        children: [
+          OutboxFailedRow(
+            item: item,
+            onTap: () => handleOutboxFailedTap(context, ref, item: item),
+          ),
+        ],
+      );
+
+  /// [at] が一覧の期間（provider が読む範囲と同じ）に入るか。送信待ち（待ち・送信中）の作成の行を、
+  /// 届いている行と同じ期間で絞る（今週は今週の月曜から、今月は選んだ月の初めから終わりまで、全期間はすべて）。
+  /// 送れなかった作成の行は絞らない（期間の外でも出す）
+  bool _inListPeriod(DateTime at) => switch (_selectedPeriod) {
+        PeriodFilter.month => !at.isBefore(_currentMonth) &&
+            !at.isAfter(recordMonthEndOf(_currentMonth)),
+        PeriodFilter.all => true,
+        final period => !at.isBefore(period.getStartDate()),
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -271,27 +368,57 @@ class _ExerciseRecordScreenState extends ConsumerState<ExerciseRecordScreen> {
         ((recordsAsync.hasError && !recordsAsync.hasValue) ||
             (workoutsAsync.hasError && !workoutsAsync.hasValue));
 
-    // 完了報告から作られた運動の記録は、プランの完了（割り当て）と同じ 1 回なので除く。
-    // 一覧・合計・カレンダー・種類の絞り込みは、すべてこの activities から作る
-    final List<_Activity>? activities = ready
-        ? ([
-            ...recordsAsync.requireValue
-                .where((record) => !_isFromWorkoutCompletion(record))
-                .map(_RecordActivity.new),
-            ...workoutsAsync.requireValue.map(_PlanActivity.new),
-          ]..sort((a, b) => b.at.compareTo(a.at)))
-        : null;
+    // 一覧に出す届いている運動の記録。完了報告から作られた運動の記録は、プランの完了（割り当て）と
+    // 同じ 1 回なので除く。読み込み前・失敗したときは空（送信キューの作成の項目は、すべて送信待ちの行になる）
+    final List<ExerciseRecord> delivered = ready
+        ? recordsAsync.requireValue
+            .where((record) => !_isFromWorkoutCompletion(record))
+            .toList()
+        : const [];
+    final List<_Activity> plans = ready
+        ? workoutsAsync.requireValue.map(_PlanActivity.new).toList()
+        : const [];
+
+    // 合計・カレンダーは、届いている行とプランの完了だけから作る（送信待ちは入れない。届いてから数える）
+    final List<_Activity>? activities =
+        ready ? [...delivered.map(_RecordActivity.delivered), ...plans] : null;
 
     final kind = _selectedKind.kind;
-    final shown = activities == null
-        ? null
-        : (kind == null
-            ? activities
-            : activities.where((a) => a.kind == kind).toList());
+    bool matchesKind(_Activity activity) =>
+        kind == null || activity.kind == kind;
+    final shown = activities?.where(matchesKind).toList();
+
+    // 一覧には送信キューを重ねる。届いている行には送信待ちの値・ラベルを重ね、送信待ちの作成の行は
+    // 一覧の期間に入るもの（送れなかった作成の行は期間によらずすべて）を、日時の新しい順に混ぜる
+    // （同じ日時は送信待ちの行を先に）。読み込みに失敗したら作成の項目から作った行だけ、読み込み中は null（スケルトン）
+    final overlay = exerciseOutboxOverlay(
+      ref.watch(outboxQueueProvider),
+      records: delivered,
+    );
+    final pending = [
+      for (final entry in overlay.leading)
+        if (entry.isFailed || _inListPeriod(entry.record.recordedAt))
+          _RecordActivity(entry),
+    ];
+    // 一覧の種類の絞り込み。送れなかった行は種類によらず残す（直す・消す行が見えなくならないように）。
+    // カレンダー（[shown]）は [matchesKind] のまま
+    bool listedByKind(_Activity activity) =>
+        activity.isFailed || matchesKind(activity);
+    final List<_Activity>? listed = ready
+        ? _newestFirst([
+            ...pending,
+            for (final record in delivered)
+              _RecordActivity(overlay.decorate(record)),
+            ...plans,
+          ])
+        : (failed ? pending : null);
 
     final header = <Widget>[
-      RecordEntryButton(
-        kind: RecordKind.exercise,
+      _RecordEntryWithNotice(
+        notice: const OutboxStatusNotice(
+          kind: RecordKind.exercise,
+          padding: _RecordEntryWithNotice.noticePadding,
+        ),
         onPressed: _openCreateSheet,
       ),
       FcSegmentedControl<PeriodFilter>(
@@ -343,8 +470,9 @@ class _ExerciseRecordScreenState extends ConsumerState<ExerciseRecordScreen> {
       header: header,
       body: _buildBody(
         failed: failed,
-        shown: shown,
-        hasAny: activities?.isNotEmpty ?? false,
+        listed: listed?.where(listedByKind).toList(),
+        failedWithoutRow: overlay.failedWithoutRow,
+        hasAny: listed?.isNotEmpty ?? false,
       ),
     );
   }
@@ -372,30 +500,36 @@ class _ExerciseRecordScreenState extends ConsumerState<ExerciseRecordScreen> {
     return result;
   }
 
+  /// 記録一覧の中身。
+  ///
+  /// - 読み込み中（[listed] が null）: スケルトン
+  /// - 先頭に、元の行が無い、送れなかった項目（[failedWithoutRow]。期間・種類によらない）
+  /// - 続けて [listed]（種類で絞った一覧。送れなかった行は種類によらず残す。読み込みに失敗したときは
+  ///   作成の項目から作った行〈送信待ち・送れなかった〉だけ）
+  /// - 読み込みに失敗したら、最後に失敗の表示。行が 1 つも無ければ空の状態（[hasAny] は種類で絞る前の
+  ///   一覧に行があるか。あれば絞り込みのせいだと伝える）
   _ListBody _buildBody({
     required bool failed,
-    required List<_Activity>? shown,
+    required List<_Activity>? listed,
+    required List<OutboxItem> failedWithoutRow,
     required bool hasAny,
   }) {
-    if (failed) {
-      return _ListBody.single(
-        FcStateMessage.error(
-          title: '読み込めませんでした',
-          message: '通信を確認して、もう一度お試しください。',
-          actionLabel: '再試行',
-          onAction: _retry,
-        ),
-      );
-    }
-    if (shown == null) {
+    if (listed == null) {
       return _ListBody(
         count: 2,
         builder: (context, index) => const _ExerciseCardSkeleton(),
       );
     }
-    if (shown.isEmpty) {
-      // 絞り込みで空になったときは、元の記録はあることを伝える
-      return _ListBody.single(
+    final trailing = <Widget>[
+      if (failed)
+        FcStateMessage.error(
+          title: '読み込めませんでした',
+          message: '通信を確認して、もう一度お試しください。',
+          actionLabel: '再試行',
+          onAction: _retry,
+        )
+      else if (listed.isEmpty && failedWithoutRow.isEmpty)
+        // 絞り込みで空になったときは、元の記録はあることを伝える
         hasAny
             ? const FcStateMessage.empty(
                 title: 'この種類の記録はありません',
@@ -408,12 +542,45 @@ class _ExerciseRecordScreenState extends ConsumerState<ExerciseRecordScreen> {
                 actionIcon: LucideIcons.plus,
                 onAction: _openCreateSheet,
               ),
-      );
-    }
+    ];
+    final failedCount = failedWithoutRow.length;
     return _ListBody(
-      count: shown.length,
-      builder: (context, index) =>
-          shown[index].buildCard(onEditRecord: _openEditSheet),
+      count: failedCount + listed.length + trailing.length,
+      builder: (context, index) {
+        if (index < failedCount) {
+          return _failedWithoutRowCard(failedWithoutRow[index]);
+        }
+        final position = index - failedCount;
+        if (position < listed.length) {
+          return listed[position].buildCard(onTapOf: _onTapOf);
+        }
+        return trailing[position - listed.length];
+      },
+    );
+  }
+}
+
+/// 「運動を記録」と、そのすぐ上の送信キューの件数の知らせ（[notice]。何も無ければ高さ 0）。
+/// 一覧の 1 項目にまとめる（知らせが無いときに、項目の間の余白が増えて見た目が変わらないように）
+class _RecordEntryWithNotice extends StatelessWidget {
+  const _RecordEntryWithNotice({required this.notice, required this.onPressed});
+
+  /// 知らせを出すときだけ付ける、下の「運動を記録」との間
+  static const EdgeInsets noticePadding =
+      EdgeInsets.only(bottom: AppSpacing.md);
+
+  final Widget notice;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        notice,
+        RecordEntryButton(kind: RecordKind.exercise, onPressed: onPressed),
+      ],
     );
   }
 }
@@ -557,6 +724,8 @@ class _ExerciseCardSkeleton extends StatelessWidget {
 // ExerciseRecordScreen は Riverpod のプロバイダーを使うので、プレビューは同じ部品を
 // 静的なデータで並べたもの（`_ExerciseRecordList` は画面と共通）。
 // 一覧は、メッセージから入った記録（押せない）と直接記録した記録（押せる。日時の右に矢印）を混ぜる。
+// 送信キューのあるプレビュー（outbox）は、「運動を記録」の上に件数の知らせ、一覧の先頭に元の行が無い
+// 送れなかった項目、一覧に送信キューの 4 つのラベルの行（削除を送信待ちは押せない）を出す。
 
 Widget _previewApp(Brightness brightness, double textScale, Widget child) {
   return MaterialApp(
@@ -573,11 +742,100 @@ Widget _previewApp(Brightness brightness, double textScale, Widget child) {
   );
 }
 
+/// プレビューのカードを押したときの動き（画面と同じく、送れなかった行・編集できる行だけ押せる）
+VoidCallback? _previewTapOf(OutboxListEntry<ExerciseRecord> entry) =>
+    entry.isFailed || entry.canEdit ? () {} : null;
+
+/// 送信キューのラベルの行（[label] が null なら届いている行のまま）
+_RecordActivity _previewOutboxRow(
+        ExerciseRecord record, OutboxRowLabel? label) =>
+    _RecordActivity(
+      OutboxListEntry(
+        id: record.id,
+        record: record,
+        label: label,
+        canEdit: label == null
+            ? record.source == 'manual'
+            : label == OutboxRowLabel.pending ||
+                label == OutboxRowLabel.pendingUpdate,
+      ),
+    );
+
+/// 送信キューのある一覧（新しい順）: 送信待ちの作成・メッセージからの記録・変更を送信待ち・削除を送信待ち・
+/// 送れなかった行
+List<_Activity> _previewOutboxActivities(DateTime today, DateTime now) {
+  DateTime at(int daysAgo, int hour, int minute) =>
+      DateTime(today.year, today.month, today.day - daysAgo, hour, minute);
+  ExerciseRecord record(
+    String id,
+    String type,
+    DateTime recordedAt, {
+    String? memo,
+    int? duration,
+    double? distance,
+    double? calories,
+    String source = 'manual',
+  }) =>
+      ExerciseRecord(
+        id: id,
+        clientId: 'client-1',
+        exerciseType: type,
+        memo: memo,
+        duration: duration,
+        distance: distance,
+        calories: calories,
+        recordedAt: recordedAt,
+        source: source,
+        createdAt: now,
+        updatedAt: now,
+      );
+  return [
+    _previewOutboxRow(
+      record('pending', 'strength_training', at(0, 7, 10),
+          memo: 'スクワット 3セット', duration: 20, calories: 200),
+      OutboxRowLabel.pending,
+    ),
+    _previewOutboxRow(
+      record('message', 'running', at(1, 18, 20),
+          duration: 30, distance: 5, calories: 320, source: 'message'),
+      null,
+    ),
+    _previewOutboxRow(
+      record('update', 'cycling', at(2, 19, 0), duration: 40, calories: 300),
+      OutboxRowLabel.pendingUpdate,
+    ),
+    _previewOutboxRow(
+      record('delete', 'strength_training', at(3, 20, 0), memo: 'ベンチプレス 3セット'),
+      OutboxRowLabel.pendingDelete,
+    ),
+    _previewOutboxRow(
+      record('failed', 'yoga', at(4, 6, 30), duration: 45, memo: '朝のストレッチを中心に'),
+      OutboxRowLabel.failed,
+    ),
+  ];
+}
+
+/// 一覧に元の行が無い、送れなかった項目（ほかの端末で消された記録の変更）
+OutboxItem _previewFailedWithoutRow(DateTime now) => OutboxItem(
+      id: 'preview-failed-without-row',
+      uid: 'preview-user',
+      clientId: 'client-1',
+      kind: RecordKind.exercise,
+      operation: OutboxOperation.update,
+      recordId: 'preview-missing',
+      values: const {'memo': 'ベンチプレス 3セット'},
+      pressedAt: now,
+      state: OutboxState.failed,
+      attempts: 1,
+      queuedAt: now,
+    );
+
 Widget _previewScreen({
   required Brightness brightness,
   double textScale = 1,
   bool empty = false,
   bool loading = false,
+  bool outbox = false,
 }) {
   final now = DateTime.now();
   final today = recordDayOf(now);
@@ -586,7 +844,18 @@ Widget _previewScreen({
       DateTime(weekStart.year, weekStart.month, weekStart.day + i);
 
   final header = <Widget>[
-    RecordEntryButton(kind: RecordKind.exercise, onPressed: () {}),
+    _RecordEntryWithNotice(
+      // 送信待ち 3 件（作成・変更・削除）と送れなかった 2 件（一覧の行・元の行が無い項目）
+      notice: outbox
+          ? OutboxStatusNoticeView(
+              pendingCount: 3,
+              failedCount: 2,
+              onSendNow: () {},
+              padding: _RecordEntryWithNotice.noticePadding,
+            )
+          : const SizedBox.shrink(),
+      onPressed: () {},
+    ),
     FcSegmentedControl<PeriodFilter>(
       items: const [
         FcSegmentedItem(value: PeriodFilter.week, label: '今週'),
@@ -653,6 +922,19 @@ Widget _previewScreen({
         onAction: () {},
       ),
     );
+  } else if (outbox) {
+    final failedItems = [_previewFailedWithoutRow(now)];
+    final activities = _previewOutboxActivities(today, now);
+    body = _ListBody(
+      count: failedItems.length + activities.length,
+      builder: (_, i) => i < failedItems.length
+          ? FcRowsCard(
+              children: [OutboxFailedRow(item: failedItems[i], onTap: () {})],
+            )
+          : activities[i - failedItems.length].buildCard(
+              onTapOf: _previewTapOf,
+            ),
+    );
   } else {
     final records = [
       ExerciseRecord(
@@ -693,8 +975,8 @@ Widget _previewScreen({
     ];
     body = _ListBody(
       count: records.length,
-      builder: (_, i) =>
-          _RecordActivity(records[i]).buildCard(onEditRecord: (_) {}),
+      builder: (_, i) => _RecordActivity.delivered(records[i])
+          .buildCard(onTapOf: _previewTapOf),
     );
   }
 
@@ -724,3 +1006,15 @@ Widget previewExerciseRecordScreenLoading() =>
 @Preview(name: 'ExerciseRecordScreen - 文字拡大 1.35')
 Widget previewExerciseRecordScreenLargeText() =>
     _previewScreen(brightness: Brightness.light, textScale: 1.35);
+
+@Preview(name: 'ExerciseRecordScreen - 送信待ち・送れなかった行（ライト）')
+Widget previewExerciseRecordScreenOutbox() =>
+    _previewScreen(brightness: Brightness.light, outbox: true);
+
+@Preview(name: 'ExerciseRecordScreen - 送信待ち・送れなかった行（ダーク）')
+Widget previewExerciseRecordScreenOutboxDark() =>
+    _previewScreen(brightness: Brightness.dark, outbox: true);
+
+@Preview(name: 'ExerciseRecordScreen - 送信待ち・送れなかった行（文字 2.0）')
+Widget previewExerciseRecordScreenOutboxExtraLargeText() =>
+    _previewScreen(brightness: Brightness.light, textScale: 2.0, outbox: true);

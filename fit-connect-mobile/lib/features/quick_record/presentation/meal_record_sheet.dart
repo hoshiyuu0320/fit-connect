@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
 import 'package:uuid/uuid.dart';
 
 import 'package:fit_connect_mobile/core/theme/app_colors.dart';
@@ -19,6 +20,7 @@ import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/me
 import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/meal_type.dart';
 import 'package:fit_connect_mobile/features/meal_records/utils/meal_estimation_payload.dart';
 import 'package:fit_connect_mobile/features/messages/presentation/widgets/meal_estimation_confirm_view.dart';
+import 'package:fit_connect_mobile/features/outbox/models/outbox_item.dart';
 import 'package:fit_connect_mobile/features/quick_record/data/meal_estimator.dart';
 import 'package:fit_connect_mobile/features/quick_record/data/record_photo_storage.dart';
 import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
@@ -34,82 +36,117 @@ import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
 
 // ============================================
-// 食事の記録のシート（フェーズ10.2 設計 §4.4・§4.6〜§4.9）
+// 食事の記録のシート（フェーズ10.2 設計 §4.4・§4.6〜§4.9、フェーズ10.4 設計 D2・§4.5・§4.6）
 //
 // 作成 `showMealRecordSheet(context)`:
 // - 欄: 区分（朝食・昼食・夕食・間食。既定は initialMealType、無ければ今の時刻で決める）・内容（任意・複数行）・
 //   写真（3 枚まで）・日時・「トレーナーにも送る」（担当トレーナーが分かるときだけ）
 // - 検証: 内容か写真のどちらかが要る（主ボタンのとき、写真の欄の下に知らせる）
-// - 写真: 記録する・送るときに、まだ上げていない写真だけを上げる。上がったパスは写真ごとに覚え、送り直しで
-//   使い回す。1 枚でも上がらなければ書き込まない（写真の失敗の文言。上がった分は覚えたまま）
+// - 写真:
+//   - 記録する（スイッチ オフ。送信キューに通す）: シートは上げない。並んでいる写真を画面の順で service へ渡す
+//     （選んだ写真はファイル〈OutboxPhotoInput.file〉。service が送信キューの写真のフォルダへコピーし、送る係が上げる）
+//   - 送る（スイッチ オン。10.2 のまま）: まだ上げていない写真だけを上げる。上がったパスは写真ごとに覚え、送り直しで
+//     使い回す。1 枚でも上がらなければ送らない（写真の失敗の文言。上がった分は覚えたまま）
 // - AI 推定（aiFeaturesEnabledProvider が true のときだけ「AI で推定」。内容か写真があるとき押せる）:
 //   推定用に写真を上げ（同じ写真は使い回す）→ 推定 → 確認（MealEstimationConfirmView。合計を直せる）。
 //   確認の間は区分・内容・写真の欄を出さない（推定に使った入力を変えさせない）。日時とスイッチは変えられる。
 //   「戻る」で推定をやめ、書き込みに渡していない推定用の写真を消す。
-//   推定ありの記録は、写真は推定用のパスのまま、推定の列（mealEstimationColumns）を書く。送るときは
-//   推定を metadata（mealEstimationMetadata）に入れる。推定の失敗は「AI で推定」のすぐ下に出し、入力は残す
+//   推定ありの記録は、写真は推定用のパスのまま（もうストレージにある写真〈OutboxPhotoInput.stored〉として渡す）、
+//   推定の列（mealEstimationColumns）を書く。送るときは推定を metadata（mealEstimationMetadata）に入れる。
+//   推定の失敗は「AI で推定」のすぐ下に出し、入力は残す
 // - 主ボタン: 「記録する」／スイッチがオンなら「送る」。推定の確認では「この内容で記録する」／「この内容で送る」
 // - id: 記録の id とメッセージの id は別々（どちらも UUID v4）。同じ入力（下書き・写真・推定・日時）の
 //   送り直しは同じ id を使う。入力を変えたら新しい id
 //
-// 編集 `showMealRecordSheet(context, editing: record)`（手入力の行からだけ開く）:
+// 編集 `showMealRecordSheet(context, editing: record, localPhotos: …)`（手入力の行・送信待ちの行から開く）:
 // - 区分・内容・写真（外す・足す）・日時を直せる。推定の値は読むだけで出す（推定し直さない）。スイッチは出さない
-// - 保存は service が元の行と比べて、変えた列だけを送る（外した写真は保存できたあとに service が消す）。
+// - 写真はシートでは上げない。記録に入っている写真はパス、足した写真はファイルで、画面の順に service へ渡す。
+//   送信待ちの行から開いたときは、まだ端末にしかない写真（localPhotos。上げる先のパス → 端末のコピー）を
+//   コピーのファイルで並べ（ストレージにまだ無いので署名 URL で読まない）、ファイルのまま渡す
+//   （service は同じ上げる先として扱うので、変えていなければ写真の変更にならない）
+// - 保存は service が元の行と比べて、変えた列だけを送る（外した写真は届いたあとに消す）。
 //   日時は選び直したときだけ渡す
-// - 「この記録を削除」は確かめてから。記録の写真も消す
+// - 「この記録を削除」は確かめてから。記録の写真も届いたあとに消す
 //
-// 写真の後片付け（上げたが記録に使わなかった写真を消す。消せなくても気にしない）:
-// - 写真を外したとき・推定をやめたとき・シートを閉じたとき（破棄・成功のあと）
-// - 書き込みに渡した写真は、その書き込みが失敗しても消さない（実は届いていて、記録に入っているかもしれない）
+// 結果（service が返す）: 届いた・送信待ちにした、のどちらもシートを閉じ、シートを開いたページの messenger で
+// 短いトースト（届いた「記録しました」など、送信待ち「送信待ちにしました。つながったら送ります」など）。
+// 送るは、送れたら届いた。拒否・端末に書けない・写真の失敗はシートの中（入力と写真は残す）
+//
+// 写真の後片付け（シートが上げたが記録・送信に使わなかった写真を消す。消せなくても気にしない）:
+// - シートが上げるのは、送るときと推定のときだけ。その分を、写真を外したとき・推定をやめたとき・
+//   シートを閉じたとき（破棄・成功・送信待ちのあと）に消す
+// - 書き込み（記録・保存・送信）に渡した写真は、その書き込みが失敗しても・送信待ちになっても消さない
+//   （実は届いていて記録に入っているかもしれない・送信待ちの項目が使っている）。
+//   送信キューのコピーと、送る係が上げる写真は、キューが片付ける
 //
 // 共通: 失敗は主ボタンのすぐ上（入力は残す。入力を変えたら消す）。書き込み・推定の間は入力と操作を固め、
-// シートは閉じない（枠の RecordSheetFrame）。成功したらシートを閉じ、シートを開いたページの messenger で短いトースト
+// シートは閉じない（枠の RecordSheetFrame。記録・保存・削除は service が最長 5 秒で返す）
 // ============================================
 
 /// 写真を 1 枚選ぶ関数（選ばなければ null）。既定は [StorageService.showImagePickerDialog]
 typedef RecordPhotoPicker = Future<File?> Function(BuildContext context);
 
-/// 食事の記録のシートを開く。[editing] を渡すと、その記録（手入力の行）の編集になる。
+/// シートの戻り値（した操作と、その結果。送るは届いた）。閉じる・破棄では null
+typedef _MealSheetResult = ({
+  RecordWriteAction action,
+  RecordSubmitOutcome outcome,
+});
+
+/// 食事の記録のシートを開く。[editing] を渡すと、その記録（手入力の行・送信待ちの行）の編集になる。
 ///
 /// [initialMealType] は作成のときの区分の初期値（breakfast・lunch・dinner・snack。無い・読めないときは
 /// 今の時刻で決める）。[pickImage] は写真を選ぶ関数（テストで差し替える。省略時は
 /// [StorageService.showImagePickerDialog]）。
+/// [localPhotos] は、まだ端末にしかない写真（上げる先のパス → 端末のコピー。送信待ちの行から開くとき）。
+/// 編集で [editing] の写真のパスがここにあれば、その写真は端末のコピーで並べる（作成では使わない）。
 ///
-/// 記録・送信・保存・削除が通ったらシートを閉じ、「記録しました」「送りました」「保存しました」
-/// 「削除しました」を短く出す（messenger はシートを開く前に、このページのものを取っておく）。
+/// 記録・送信・保存・削除が通ったらシートを閉じ、短いトーストを出す（messenger はシートを開く前に、
+/// このページのものを取っておく）: 届いたら「記録しました」「送りました」「保存しました」「削除しました」
+/// （[RecordWriteAction.successText]）、送信待ちにしたら「送信待ちにしました。つながったら送ります」など
+/// （[RecordWriteAction.queuedText]）。
 /// 閉じる・破棄では何も出さない。記録のシートがもう開いているときは開かない（[showRecordSheet]）
 Future<void> showMealRecordSheet(
   BuildContext context, {
   MealRecord? editing,
   String? initialMealType,
   RecordPhotoPicker? pickImage,
+  Map<String, File> localPhotos = const {},
 }) async {
   final messenger = ScaffoldMessenger.of(context);
-  final done = await showRecordSheet<RecordWriteAction>(
+  final done = await showRecordSheet<_MealSheetResult>(
     context,
     builder: (_) => MealRecordSheet(
       editing: editing,
       initialMealType: initialMealType,
       pickImage: pickImage,
+      localPhotos: localPhotos,
     ),
   );
-  if (done != null) showRecordToast(messenger, done.successText);
+  if (done == null) return;
+  showRecordToast(
+    messenger,
+    done.outcome == RecordSubmitOutcome.queued
+        ? done.action.queuedText
+        : done.action.successText,
+  );
 }
 
 /// 食事の記録のシートの中身（[showMealRecordSheet] が開く）。
 ///
-/// 入力（下書き・写真・推定）はこの State が持つ。書き込みは [recordWriteServiceProvider]、写真は
-/// [recordPhotoStorageProvider]、推定は [mealEstimatorProvider]。
-/// 書き込みが通ったら、した操作（[RecordWriteAction]）を `Navigator.pop` で返す
+/// 入力（下書き・写真・推定）はこの State が持つ。書き込みは [recordWriteServiceProvider]、写真
+/// （送るとき・推定のときに上げる分）は [recordPhotoStorageProvider]、推定は [mealEstimatorProvider]。
+/// 書き込みが通ったら、した操作と結果（`({RecordWriteAction action, RecordSubmitOutcome outcome})`）を
+/// `Navigator.pop` で返す
 class MealRecordSheet extends ConsumerStatefulWidget {
   const MealRecordSheet({
     super.key,
     this.editing,
     this.initialMealType,
     this.pickImage,
+    this.localPhotos = const {},
   });
 
-  /// 編集する記録（手入力の行）。null なら作成
+  /// 編集する記録（手入力の行・送信待ちの値を重ねた行）。null なら作成
   final MealRecord? editing;
 
   /// 作成のときの区分の初期値（null・読めない値なら今の時刻で決める）
@@ -117,6 +154,10 @@ class MealRecordSheet extends ConsumerStatefulWidget {
 
   /// 写真を選ぶ関数（null なら [StorageService.showImagePickerDialog]）
   final RecordPhotoPicker? pickImage;
+
+  /// まだ端末にしかない写真（上げる先のパス → 端末のコピー。送信待ちの行から開いた編集）。
+  /// [editing] の写真のパスがここにあれば、その写真は端末のコピーで並べ、保存でファイルのまま渡す
+  final Map<String, File> localPhotos;
 
   /// 内容も写真も無いときの知らせ（写真の欄のすぐ下）
   static const String emptyErrorText = '内容か写真のどちらかを入れてください';
@@ -133,7 +174,7 @@ class MealRecordSheet extends ConsumerStatefulWidget {
 class _MealAttempt {
   const _MealAttempt({
     required this.draft,
-    required this.imagePaths,
+    required this.photos,
     required this.estimation,
     required this.totals,
     required this.recordedAt,
@@ -141,8 +182,9 @@ class _MealAttempt {
 
   final MealDraft draft;
 
-  /// 書き込みに渡す写真（画面の順のバケット相対パス）
-  final List<String> imagePaths;
+  /// 書き込みに渡す写真（画面の順。もうストレージにある写真はパス、選んだ写真はファイル。
+  /// 同じパス・同じファイルのパスなら同じ写真）
+  final List<OutboxPhotoInput> photos;
 
   /// 推定の結果（同じ推定か。推定し直したら別の試行）と、確認で直した合計
   final MealEstimationResult? estimation;
@@ -162,7 +204,7 @@ class _MealAttempt {
   bool operator ==(Object other) =>
       other is _MealAttempt &&
       other.draft == draft &&
-      listEquals(other.imagePaths, imagePaths) &&
+      listEquals(other.photos, photos) &&
       identical(other.estimation, estimation) &&
       _sameTotals(other.totals, totals) &&
       other.recordedAt == recordedAt;
@@ -170,7 +212,7 @@ class _MealAttempt {
   @override
   int get hashCode => Object.hash(
         draft,
-        Object.hashAll(imagePaths),
+        Object.hashAll(photos),
         identityHashCode(estimation),
         totals?.calories,
         totals?.proteinG,
@@ -185,7 +227,7 @@ class _MealRecordSheetState extends ConsumerState<MealRecordSheet> {
 
   late final TextEditingController _contentController;
 
-  /// 写真の保存（閉じたあとの後片付けでも使うので、始めに取っておく）
+  /// 写真の保存（送るとき・推定のときに上げる。閉じたあとの後片付けでも使うので、始めに取っておく）
   late final RecordPhotoStorage _storage;
 
   /// 写真の欄（検証の知らせが見えるところまで動かす）
@@ -196,6 +238,10 @@ class _MealRecordSheetState extends ConsumerState<MealRecordSheet> {
 
   /// 並んでいる写真（画面の順。編集では記録の写真と、足した写真）
   late List<RecordPhoto> _photos;
+
+  /// 端末のコピーで並べた、まだ端末にしかない写真 → その上げる先のパス（送信待ちの行から開いた編集。
+  /// 元の写真から変えたかを比べるときに、パスに読み替える）
+  final Map<File, String> _localUploadPaths = Map.identity();
 
   /// 選んだ日時。作成では null が「今」（日時を送らない）、編集では null が「変えない」
   DateTime? _recordedAt;
@@ -231,11 +277,13 @@ class _MealRecordSheetState extends ConsumerState<MealRecordSheet> {
   /// 推定の実行の世代。推定をやめた・シートを閉じたら進め、前の実行が await のあとで状態を触らないようにする
   int _estimateGeneration = 0;
 
-  /// 上げた写真のパス（写真ごと。送り直しで使い回す）。通常（`{uid}/{uuid}.jpg`）と推定用（`{uid}/ai/…`）
+  /// シートが上げた写真のパス（写真ごと。送り直しで使い回す）。送るとき（`{uid}/{uuid}.jpg`）と
+  /// 推定のとき（`{uid}/ai/…`）だけ上げる（記録する・保存するときは上げずに service へ渡す）
   final Map<File, String> _uploaded = Map.identity();
   final Map<File, String> _uploadedForEstimate = Map.identity();
 
-  /// 書き込み（記録・送信・保存）に渡した写真のパス。その書き込みが失敗しても、後片付けで消さない
+  /// 書き込み（記録・保存・送信）に渡した、もうストレージにある写真のパス（送るときに上げた写真・推定に使った写真・
+  /// 記録の写真）。その書き込みが失敗しても・送信待ちになっても、後片付けで消さない
   final Set<String> _passedToWrite = {};
 
   /// 前に記録しようとした入力と、それに付けた記録の id（[_recordIdFor]）
@@ -259,10 +307,18 @@ class _MealRecordSheetState extends ConsumerState<MealRecordSheet> {
     final editing = _editing;
     _contentController = TextEditingController(text: editing?.notes ?? '');
     _mealType = editing?.mealType ?? _initialMealTypeOf(widget.initialMealType);
-    _photos = [
-      for (final path in editing?.images ?? const <String>[])
-        RecordPhoto.stored(path),
-    ];
+    // 記録の写真はパスで並べる。まだ端末にしかない写真（送信待ちの行から開いたとき）は端末のコピーで並べる
+    final photos = <RecordPhoto>[];
+    for (final path in editing?.images ?? const <String>[]) {
+      final copy = widget.localPhotos[path];
+      if (copy == null) {
+        photos.add(RecordPhoto.stored(path));
+      } else {
+        _localUploadPaths[copy] = path;
+        photos.add(RecordPhoto.file(copy));
+      }
+    }
+    _photos = photos;
     _storage = ref.read(recordPhotoStorageProvider);
     // AI の機能が使えるかを先に読み始める（「AI で推定」を出すかが、開いてすぐ決まるように）
     if (editing == null) ref.read(aiFeaturesEnabledProvider);
@@ -270,7 +326,8 @@ class _MealRecordSheetState extends ConsumerState<MealRecordSheet> {
 
   @override
   void dispose() {
-    // 進んでいる推定を無効にし、上げたが書き込みに渡していない写真を消す（破棄・成功のあと）
+    // 進んでいる推定を無効にし、送るとき・推定のときに上げたが書き込みに渡していない写真を消す
+    // （破棄・成功・送信待ちのあと。service へ渡した写真・送信キューのコピーには触れない）
     _estimateGeneration++;
     _deletePhotos([
       for (final path in [..._uploaded.values, ..._uploadedForEstimate.values])
@@ -320,11 +377,11 @@ class _MealRecordSheetState extends ConsumerState<MealRecordSheet> {
           _estimation != null ||
           _recordedAt != null;
     }
-    final photosChanged = _photos.any((photo) => photo.file != null) ||
-        !listEquals<String?>(
-          [for (final photo in _photos) photo.path],
-          editing.images ?? const <String>[],
-        );
+    // 写真は上げる先のパスの並びで比べる（端末のコピーで並べた写真はその上げる先、足した写真はパスが無いので変更）
+    final photosChanged = !listEquals<String?>(
+      [for (final photo in _photos) _uploadPathOf(photo)],
+      editing.images ?? const <String>[],
+    );
     return _mealType != editing.mealType ||
         _content != _textOrNull(editing.notes) ||
         photosChanged ||
@@ -397,8 +454,9 @@ class _MealRecordSheetState extends ConsumerState<MealRecordSheet> {
     });
   }
 
-  /// 写真の「×」: 並びから外す。選んだ写真なら、上げた分（通常・推定用）を消す
-  /// （書き込みに渡した写真は残す）。記録に入っている写真は、保存できたあとに service が消す
+  /// 写真の「×」: 並びから外す。選んだ写真なら、送るとき・推定のときに上げた分を消す
+  /// （書き込みに渡した写真は残す）。記録に入っている写真は、届いたあとに消す（service へ渡す並びから外れる）。
+  /// 端末のコピーで並べた送信待ちの写真は、コピーには触れない（送信キューが片付ける）
   void _removePhoto(int index) {
     if (_locked || index < 0 || index >= _photos.length) return;
     final file = _photos[index].file;
@@ -421,7 +479,22 @@ class _MealRecordSheetState extends ConsumerState<MealRecordSheet> {
   // 写真
   // ============================================
 
-  /// 写真を画面の順のバケット相対パスにする。記録に入っている写真はそのまま、選んだ写真は
+  /// 写真 [photo] の上げる先のパス（記録に入っている写真はそのパス、端末のコピーで並べた送信待ちの写真は
+  /// その上げる先。足した写真は null）
+  String? _uploadPathOf(RecordPhoto photo) =>
+      photo.path ?? _localUploadPaths[photo.file];
+
+  /// 並んでいる写真を、記録する・保存するときに service へ渡す写真にする（画面の順。シートは上げない）。
+  /// 記録に入っている写真はパス（stored）、選んだ写真と、端末のコピーで並べた送信待ちの写真はファイル（file）
+  List<OutboxPhotoInput> get _photoInputs => [
+        for (final photo in _photos)
+          if (photo.file case final file?)
+            OutboxPhotoInput.file(file)
+          else if (photo.path case final path?)
+            OutboxPhotoInput.stored(path),
+      ];
+
+  /// 送るときの写真を、画面の順のバケット相対パスにする。記録に入っている写真はそのまま、選んだ写真は
   /// まだ上げていない分だけ上げる（上がったパスは写真ごとに覚え、送り直しで使い回す）。
   /// 1 枚でも上がらなければ null（上がった分は覚えたまま）
   Future<List<String>?> _uploadPhotos() async {
@@ -477,6 +550,16 @@ class _MealRecordSheetState extends ConsumerState<MealRecordSheet> {
     final paths = [for (final file in files) _uploadedForEstimate[file]];
     return paths.contains(null) ? null : paths.cast<String>();
   }
+
+  /// 上げ終えた写真のパス [paths] を、保存の service へ渡す写真にする（もうストレージにある写真）
+  static List<OutboxPhotoInput> _storedPhotoInputs(List<String> paths) =>
+      [for (final path in paths) OutboxPhotoInput.stored(path)];
+
+  /// [photos] のうち、もうストレージにある写真のパス
+  static List<String> _storedPathsOf(List<OutboxPhotoInput> photos) => [
+        for (final photo in photos)
+          if (photo case OutboxStoredPhotoInput(:final path)) path,
+      ];
 
   Future<String?> _uploadQuietly(File file) async {
     try {
@@ -633,7 +716,14 @@ class _MealRecordSheetState extends ConsumerState<MealRecordSheet> {
     }
   }
 
-  /// 主ボタン: 検証して、記録する・送る・保存する（写真を上げてから）。通ったらシートを閉じる
+  /// 主ボタン: 検証して、記録する・保存する・送る。通ったらシートを閉じ、した操作と結果を返す。
+  ///
+  /// - 記録する・保存する（送信キューに通す）: 写真は上げずに、並んでいる写真を service へ渡す（[_photoInputs]）。
+  ///   推定ありは、推定に使った写真のパスのまま渡す。service は届いた・送信待ちを返す
+  /// - 送る（「トレーナーにも送る」がオン。10.2 のまま）: 推定ありは推定に使った写真のパス、ほかは
+  ///   まだ上げていない写真を上げてから送る。送れたら届いた
+  ///
+  /// 失敗は主ボタンのすぐ上に出し、入力と写真を残す（記録する・保存するは [_writeFailureText]）
   Future<void> _submit() async {
     if (_locked) return;
     final estimation = _estimation;
@@ -658,6 +748,8 @@ class _MealRecordSheetState extends ConsumerState<MealRecordSheet> {
         ? RecordWriteAction.update
         : (share ? RecordWriteAction.send : RecordWriteAction.create);
     final service = ref.read(recordWriteServiceProvider);
+    // 推定の経路（ai_source・metadata の source）は、推定に使った写真があれば photo、無ければ text
+    final source = mealEstimationSource(hasImages: _estimatePaths.isNotEmpty);
 
     setState(() {
       _saving = true;
@@ -666,42 +758,24 @@ class _MealRecordSheetState extends ConsumerState<MealRecordSheet> {
       _photoError = null;
     });
 
-    // 推定ありは、推定に使った写真のパスのまま（上げ直さない）。ほかは、まだ上げていない写真を上げる
-    final List<String> imagePaths;
-    if (estimate != null) {
-      imagePaths = _estimatePaths;
-    } else {
-      final uploaded = await _uploadPhotos();
+    final RecordSubmitOutcome outcome;
+    if (share) {
+      // 推定ありは、推定に使った写真のパスのまま（上げ直さない）。ほかは、まだ上げていない写真を上げる
+      final imagePaths =
+          estimate != null ? _estimatePaths : await _uploadPhotos();
       if (!mounted) return;
-      if (uploaded == null) {
-        setState(() {
-          _saving = false;
-          _failure = recordPhotoFailureText(action);
-        });
+      if (imagePaths == null) {
+        _showFailure(recordPhotoFailureText(action));
         return;
       }
-      imagePaths = uploaded;
-    }
-
-    // 推定の経路（ai_source・metadata の source）は、写真があれば photo、無ければ text
-    final source = mealEstimationSource(hasImages: imagePaths.isNotEmpty);
-
-    // 書き込みに渡した写真は、この書き込みが失敗しても消さない（実は届いているかもしれない）
-    _passedToWrite.addAll(imagePaths);
-    try {
-      if (editing != null) {
-        await service.updateMeal(
-          original: editing,
-          draft: draft,
-          imagePaths: imagePaths,
-          recordedAt: _changedRecordedAt,
-        );
-      } else if (share) {
+      // 送信に渡した写真は、この送信が失敗しても消さない（実は届いているかもしれない）
+      _passedToWrite.addAll(imagePaths);
+      try {
         // 送るときの日時はいつも「今」（送った時刻。日時の行は押せない）
         await service.sendToTrainer(
           messageId: _messageIdFor(_MealAttempt(
             draft: draft,
-            imagePaths: imagePaths,
+            photos: _storedPhotoInputs(imagePaths),
             estimation: estimation,
             totals: totals,
             recordedAt: null,
@@ -714,38 +788,73 @@ class _MealRecordSheetState extends ConsumerState<MealRecordSheet> {
               ? null
               : mealEstimationMetadata(estimate, source: source),
         );
-      } else {
-        final recordedAt = _recordedAt;
-        await service.createMeal(
-          id: _recordIdFor(_MealAttempt(
-            draft: draft,
-            imagePaths: imagePaths,
-            estimation: estimation,
-            totals: totals,
-            recordedAt: recordedAt,
-          )),
-          draft: draft,
-          imagePaths: imagePaths,
-          estimateColumns: estimate == null
-              ? null
-              : mealEstimationColumns(estimate, source: source),
-          recordedAt: recordedAt,
-        );
+      } catch (e) {
+        debugPrint('[MealRecordSheet] ${action.name} に失敗しました: $e');
+        if (mounted) _showFailure(recordWriteFailureText(e, action: action));
+        return;
       }
-    } catch (e) {
-      debugPrint('[MealRecordSheet] ${action.name} に失敗しました: $e');
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _failure = recordWriteFailureText(e, action: action);
-      });
-      return;
+      outcome = RecordSubmitOutcome.delivered;
+    } else {
+      // 写真は上げずに渡す（service が送信キューの写真のフォルダへコピーし、送る係が上げる）。
+      // 推定ありは、推定に使った写真のパスのまま
+      final photos =
+          estimate != null ? _storedPhotoInputs(_estimatePaths) : _photoInputs;
+      // 渡した、もうストレージにある写真（推定に使った写真など）は、この書き込みが失敗しても・
+      // 送信待ちになっても消さない（実は届いている・送信待ちの項目が使っているかもしれない）
+      _passedToWrite.addAll(_storedPathsOf(photos));
+      try {
+        if (editing != null) {
+          outcome = await service.updateMeal(
+            original: editing,
+            draft: draft,
+            photos: photos,
+            recordedAt: _changedRecordedAt,
+          );
+        } else {
+          final recordedAt = _recordedAt;
+          outcome = await service.createMeal(
+            id: _recordIdFor(_MealAttempt(
+              draft: draft,
+              photos: photos,
+              estimation: estimation,
+              totals: totals,
+              recordedAt: recordedAt,
+            )),
+            draft: draft,
+            photos: photos,
+            estimateColumns: estimate == null
+                ? null
+                : mealEstimationColumns(estimate, source: source),
+            recordedAt: recordedAt,
+          );
+        }
+      } catch (e) {
+        debugPrint('[MealRecordSheet] ${action.name} に失敗しました: $e');
+        if (mounted) _showFailure(_writeFailureText(e, action));
+        return;
+      }
     }
-    if (mounted) Navigator.of(context).pop(action);
+    if (mounted) Navigator.of(context).pop((action: action, outcome: outcome));
   }
 
-  /// 「この記録を削除」: 確かめてから消す。記録の写真（元の写真と、前に保存しようとして渡した写真）も
-  /// 消す（service が、消せたあとに）。通ったらシートを閉じる
+  /// 主ボタンの書き込みの失敗 [text] を、主ボタンのすぐ上に出す（書き込み中を解く。入力と写真は残す）
+  void _showFailure(String text) {
+    setState(() {
+      _saving = false;
+      _failure = text;
+    });
+  }
+
+  /// 記録する・保存する（送信キューに通す）の失敗 [error] の文言。写真が原因の失敗（送る係の 1 回目で、
+  /// ストレージに拒まれた [StorageException]・送信キューの写真のコピーが無い [FileSystemException]）は
+  /// 写真の文言（[recordPhotoFailureText]）、ほか（拒否・端末に書けない・そのほか）は [recordWriteFailureText]
+  static String _writeFailureText(Object error, RecordWriteAction action) =>
+      error is StorageException || error is FileSystemException
+          ? recordPhotoFailureText(action)
+          : recordWriteFailureText(error, action: action);
+
+  /// 「この記録を削除」: 確かめてから消す。記録の写真（上げる先のパス）は、届いたあとに消す（service へ渡す）。
+  /// 通ったらシートを閉じ、結果（届いた・送信待ち）を返す。失敗は主ボタンのすぐ上に出す
   Future<void> _delete() async {
     final editing = _editing;
     if (editing == null || _locked) return;
@@ -756,28 +865,29 @@ class _MealRecordSheetState extends ConsumerState<MealRecordSheet> {
     );
     if (!confirmed || !mounted || _locked) return;
 
+    const action = RecordWriteAction.delete;
     final service = ref.read(recordWriteServiceProvider);
-    final imagePaths = {...?editing.images, ..._passedToWrite}.toList();
     setState(() {
       _deleting = true;
       _failure = null;
     });
+    final RecordSubmitOutcome outcome;
     try {
-      await service.deleteRecord(
+      outcome = await service.deleteRecord(
         kind: RecordKind.meal,
         id: editing.id,
-        imagePaths: imagePaths,
+        imagePaths: [...?editing.images],
       );
     } catch (e) {
       debugPrint('[MealRecordSheet] delete に失敗しました: $e');
       if (!mounted) return;
       setState(() {
         _deleting = false;
-        _failure = recordWriteFailureText(e, action: RecordWriteAction.delete);
+        _failure = recordWriteFailureText(e, action: action);
       });
       return;
     }
-    if (mounted) Navigator.of(context).pop(RecordWriteAction.delete);
+    if (mounted) Navigator.of(context).pop((action: action, outcome: outcome));
   }
 
   @override

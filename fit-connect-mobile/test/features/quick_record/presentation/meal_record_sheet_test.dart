@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show PostgrestException, StorageException;
 
 import 'package:fit_connect_mobile/core/theme/app_colors.dart';
 import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
@@ -14,29 +16,50 @@ import 'package:fit_connect_mobile/features/meal_records/models/meal_record_mode
 import 'package:fit_connect_mobile/features/meal_records/utils/meal_estimation_payload.dart';
 import 'package:fit_connect_mobile/features/messages/presentation/widgets/chat_input.dart';
 import 'package:fit_connect_mobile/features/messages/presentation/widgets/meal_estimation_confirm_view.dart';
+import 'package:fit_connect_mobile/features/outbox/data/outbox_store.dart';
+import 'package:fit_connect_mobile/features/outbox/models/outbox_item.dart';
 import 'package:fit_connect_mobile/features/quick_record/data/meal_estimator.dart';
 import 'package:fit_connect_mobile/features/quick_record/data/record_photo_storage.dart';
 import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
 import 'package:fit_connect_mobile/features/quick_record/presentation/meal_record_sheet.dart';
 import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_date_time_field.dart';
 import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_sheet_frame.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_write_feedback.dart';
 import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/trainer_share_toggle.dart';
 import 'package:fit_connect_mobile/features/quick_record/providers/record_write_service.dart';
 import 'package:fit_connect_mobile/features/subscription/providers/ai_features_enabled_provider.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:fit_connect_mobile/shared/widgets/storage_image.dart';
 
 import '../fakes.dart';
 
 /// 食事の記録のシート（showMealRecordSheet）のテスト。
 ///
-/// 書き込みは FakeRecordWriteService、写真は FakeRecordPhotoStorage（通常は `user-1/photo-<n>.jpg`、
-/// 推定用は `user-1/ai/photo-<n>.jpg`。n は上がった順の通し番号）、推定は FakeMealEstimator に差し替える。
-/// 写真を選ぶのは偽の picker（押すたびに meal-photo-1.png, 2, … の本物の小さな PNG を返す）
+/// 書き込みは FakeRecordWriteService（作成・編集・削除は outcome を返す。既定は届いた）、写真は
+/// FakeRecordPhotoStorage（送るときは `user-1/photo-<n>.jpg`、推定用は `user-1/ai/photo-<n>.jpg`。
+/// n は上がった順の通し番号）、推定は FakeMealEstimator に差し替える。
+/// 写真を選ぶのは偽の picker（押すたびに meal-photo-1.png, 2, … の本物の小さな PNG を返す）。
+///
+/// フェーズ10.4: 記録する・保存する（スイッチ オフ）は、シートは写真を上げず、並んでいる写真を
+/// OutboxPhotoInput（記録の写真・推定に使った写真は stored、選んだ写真は file）で service へ渡す。
+/// 送る（スイッチ オン）・推定は 10.2 のまま、シートが写真を上げる
 
 const _emptyErrorText = '内容か写真のどちらかを入れてください';
 const _longCreateFailure = '記録できませんでした。入力はそのまま残しています。通信の状態を確認して、もう一度お試しください。';
 const _longUpdateFailure = '保存できませんでした。入力はそのまま残しています。通信の状態を確認して、もう一度お試しください。';
 const _photoFailure = '写真を保存できませんでした。入力と写真はそのまま残しています。通信の状態を確認して、もう一度お試しください。';
+
+/// 送信待ちにしたときのトースト（作成・編集・削除）
+const _queuedCreate = '送信待ちにしました。つながったら送ります';
+const _queuedUpdate = '変更を送信待ちにしました。つながったら送ります';
+const _queuedDelete = '削除を送信待ちにしました。つながったら送ります';
+
+/// 送信キューを端末に保存できなかったとき（シートの中）
+const _deviceStorageFailure = '端末に保存できませんでした。もう一度お試しください。';
+
+/// 5.14 のガードの拒否（42501 + 固定のコード）
+PostgrestException _rejected(String code) =>
+    PostgrestException(message: code, code: '42501', details: 'Forbidden');
 
 /// UUID v4 の形
 final _uuidV4 = RegExp(
@@ -57,6 +80,9 @@ late Directory _photoDir;
 
 /// 選ぶ写真 [n]（meal-photo-n.png）
 File _photo(int n) => File('${_photoDir.path}/meal-photo-$n.png');
+
+/// 送信キューの写真のコピー（まだ端末にしかない写真。送信待ちの行から開くときの localPhotos の値）
+File get _outboxCopy => File('${_photoDir.path}/outbox-copy-1.jpg');
 
 /// 写真を選ぶ偽物。押すたびに次の写真（1, 2, …）を返す。[cancel] なら選ばない（null）
 class _FakePicker {
@@ -122,6 +148,7 @@ Future<_Fakes> _openSheet(
   FakeRecordPhotoStorage? storage,
   FakeMealEstimator? estimator,
   MealRecord? editing,
+  Map<String, File> localPhotos = const {},
   String? initialMealType = 'lunch',
   String? trainerId = 'trainer-1',
   bool aiEnabled = true,
@@ -166,6 +193,7 @@ Future<_Fakes> _openSheet(
                 onPressed: () => showMealRecordSheet(
                   context,
                   editing: editing,
+                  localPhotos: localPhotos,
                   initialMealType: initialMealType,
                   pickImage: fakes.picker.call,
                 ),
@@ -288,6 +316,7 @@ void main() {
     for (var n = 1; n <= 6; n++) {
       _photo(n).writeAsBytesSync(_png);
     }
+    _outboxCopy.writeAsBytesSync(_png);
   });
   tearDownAll(() => _photoDir.deleteSync(recursive: true));
 
@@ -420,25 +449,24 @@ void main() {
       expect(find.text('記録しました'), findsOneWidget);
     });
 
-    testWidgets('写真だけでも記録できる。写真は記録するときに上げ、パスを画面の順で渡す（推定用には上げない）',
+    testWidgets('写真だけでも記録できる。写真は上げずに、選んだファイルを画面の順で service へ渡す（推定用にも上げない）',
         (tester) async {
       final fakes = await _openSheet(tester);
 
       await _addPhoto(tester);
       await _addPhoto(tester);
-      expect(fakes.storage.uploadAttempts, isEmpty, reason: '選んだだけでは上げない');
       await _tapPrimary(tester, '記録する');
 
-      expect(
-        fakes.storage.uploadAttempts.map((file) => file.path),
-        [_photo(1).path, _photo(2).path],
-      );
+      // 写真は service が送信キューの写真のフォルダへコピーし、送る係が上げる
+      expect(fakes.storage.uploadAttempts, isEmpty);
       expect(fakes.storage.estimateUploadAttempts, isEmpty);
       final call = fakes.service.createMealCalls.single;
       expect(call.draft, MealDraft(mealType: 'lunch'));
-      expect(call.imagePaths, ['user-1/photo-1.jpg', 'user-1/photo-2.jpg']);
+      expect(call.photos, [
+        OutboxPhotoInput.file(_photo(1)),
+        OutboxPhotoInput.file(_photo(2)),
+      ]);
       expect(call.estimateColumns, isNull);
-      // 記録に使った写真は消さない
       expect(fakes.storage.deleted, isEmpty);
       expect(find.text('記録しました'), findsOneWidget);
     });
@@ -499,20 +527,22 @@ void main() {
       expect(find.bySemanticsLabel('写真を追加'), findsOneWidget);
     });
 
-    testWidgets('1 枚でも上がらなければ記録しない（写真の失敗の文言を主ボタンの上に）。送り直しは上がらなかった写真だけを上げる',
+    testWidgets(
+        '送る（スイッチ オン）ときは写真を上げてから送る。1 枚でも上がらなければ送らない（チャットと同じ写真の失敗の文言を主ボタンの上に）。送り直しは上がらなかった写真だけを上げる',
         (tester) async {
       final fakes = await _openSheet(tester);
       await tester.enterText(_contentField, '定食');
       await _addPhoto(tester);
       await _addPhoto(tester);
       fakes.storage.failingFiles.add(_photo(2).path);
+      await _tapShare(tester);
 
-      await _tapPrimary(tester, '記録する');
+      await _tapPrimary(tester, '送る');
 
       expect(fakes.service.log, isEmpty);
-      expect(find.text(_photoFailure), findsOneWidget);
+      expect(find.text(ChatInput.photoFailedMessage), findsOneWidget);
       final notice = tester.getRect(find.byType(FcInlineNotice));
-      final button = tester.getRect(_button('記録する'));
+      final button = tester.getRect(_button('送る'));
       expect(button.top - notice.bottom, AppSpacing.md);
       // 入力と写真は残る。上がった写真は消さない（送り直しで使う）
       expect(_textOf(tester, _contentField), '定食');
@@ -520,60 +550,51 @@ void main() {
       expect(fakes.storage.deleted, isEmpty);
 
       fakes.storage.failingFiles.clear();
-      await _tapPrimary(tester, '記録する');
+      await _tapPrimary(tester, '送る');
 
       expect(
         fakes.storage.uploadAttempts.map((file) => file.path),
         [_photo(1).path, _photo(2).path, _photo(2).path],
       );
       expect(
-        fakes.service.createMealCalls.single.imagePaths,
+        fakes.service.sendCalls.single.imagePaths,
         ['user-1/photo-1.jpg', 'user-1/photo-2.jpg'],
       );
       expect(_sheet, findsNothing);
       expect(fakes.storage.deleted, isEmpty);
     });
 
-    testWidgets('送る（スイッチ オン）ときの写真の失敗は、チャットと同じ文言', (tester) async {
-      final fakes = await _openSheet(tester);
-      await _addPhoto(tester);
-      fakes.storage.failingFiles.add(_photo(1).path);
-      await _tapShare(tester);
-
-      await _tapPrimary(tester, '送る');
-
-      expect(find.text(ChatInput.photoFailedMessage), findsOneWidget);
-      expect(fakes.service.log, isEmpty);
-    });
-
-    testWidgets('書き込みが失敗したら、送り直しで写真を上げ直さず、同じ記録の id で送る', (tester) async {
+    testWidgets('記録が拒まれたら（シートの中）、送り直しは同じ記録の id で、同じ写真（ファイル）を渡す。シートは上げない',
+        (tester) async {
       final service = FakeRecordWriteService()
-        ..nextError = const SocketException('Failed host lookup');
+        ..nextError = _rejected('RECORDS_COLUMN_LOCKED');
       final fakes = await _openSheet(tester, service: service);
       await _addPhoto(tester);
 
       await _tapPrimary(tester, '記録する');
-      expect(find.text(_longCreateFailure), findsOneWidget);
+      expect(find.text('記録できませんでした。'), findsOneWidget);
       expect(find.bySemanticsLabel('写真 1'), findsOneWidget);
       await _tapPrimary(tester, '記録する');
 
-      expect(fakes.storage.uploadAttempts, hasLength(1));
+      expect(fakes.storage.uploadAttempts, isEmpty);
       final calls = service.createMealCalls;
       expect(calls, hasLength(2));
       expect(calls[1].id, calls[0].id);
-      expect(calls[1].imagePaths, ['user-1/photo-1.jpg']);
+      expect(calls[1].photos, [OutboxPhotoInput.file(_photo(1))]);
       expect(_sheet, findsNothing);
     });
 
-    testWidgets('写真を上げている間は「記録しています…」で入力を固め、閉じるボタン・背景・戻るで閉じない', (tester) async {
+    testWidgets('送るときに写真を上げている間は「送っています…」で入力を固め、閉じるボタン・背景・戻るで閉じない',
+        (tester) async {
       final storage = FakeRecordPhotoStorage()..hold = Completer<void>();
       final fakes = await _openSheet(tester, storage: storage);
       await _addPhoto(tester);
+      await _tapShare(tester);
 
-      await tester.tap(_button('記録する'));
+      await tester.tap(_button('送る'));
       await tester.pump();
 
-      expect(find.text('記録しています…'), findsOneWidget);
+      expect(find.text('送っています…'), findsOneWidget);
       expect(tester.widget<TextField>(_contentField).enabled, isFalse);
       await tester.tap(find.byType(FcCloseButton), warnIfMissed: false);
       await tester.pumpAndSettle();
@@ -587,9 +608,9 @@ void main() {
 
       storage.hold!.complete();
       await tester.pumpAndSettle();
-      expect(fakes.service.createMealCalls, hasLength(1));
+      expect(fakes.service.sendCalls, hasLength(1));
       expect(_sheet, findsNothing);
-      expect(find.text('記録しました'), findsOneWidget);
+      expect(find.text('送りました'), findsOneWidget);
     });
   });
 
@@ -782,7 +803,8 @@ void main() {
       final call = fakes.service.createMealCalls.single;
       expect(call.id, matches(_uuidV4));
       expect(call.draft, MealDraft(mealType: 'lunch', content: '鮭の塩焼き定食'));
-      expect(call.imagePaths, ['user-1/ai/photo-1.jpg']);
+      // 推定に使った写真は、もうストレージにある写真（stored）として渡す
+      expect(call.photos, [OutboxPhotoInput.stored('user-1/ai/photo-1.jpg')]);
       expect(
         call.estimateColumns,
         mealEstimationColumns(fakeMealEstimation, source: 'photo'),
@@ -907,8 +929,9 @@ void main() {
 
       final call = fakes.service.createMealCalls.single;
       expect(call.estimateColumns, isNull);
-      // 推定なしの記録は、通常の写真として上げる
-      expect(call.imagePaths, ['user-1/photo-2.jpg']);
+      // 推定なしの記録は、写真を上げずに選んだファイルで渡す
+      expect(call.photos, [OutboxPhotoInput.file(_photo(1))]);
+      expect(fakes.storage.uploadAttempts, isEmpty);
       // 推定用に上げた写真は記録に使わなかったので、閉じたあとに消す
       expect(fakes.storage.deleted, ['user-1/ai/photo-1.jpg']);
       expect(find.text('記録しました'), findsOneWidget);
@@ -1023,9 +1046,9 @@ void main() {
     });
   });
 
-  group('写真の後片付け', () {
+  group('写真の後片付け（シートが上げるのは、送るとき・推定のときだけ）', () {
     /// 写真 2 枚・内容あり。推定は失敗（推定用の写真は 2 枚とも上がる: ai/photo-1・ai/photo-2）、
-    /// 記録は写真 2 が上がらずに止まる（通常の写真は photo-3 だけ上がる）
+    /// 送る（スイッチ オン）は写真 2 が上がらずに止まる（送るための写真は photo-3 だけ上がる）
     Future<_Fakes> uploadButNotWrite(WidgetTester tester) async {
       final estimator = FakeMealEstimator()..nextError = _rateLimited;
       final fakes = await _openSheet(tester, estimator: estimator);
@@ -1034,8 +1057,9 @@ void main() {
       await _addPhoto(tester);
       await _estimate(tester);
       fakes.storage.failingFiles.add(_photo(2).path);
-      await _tapPrimary(tester, '記録する');
-      expect(find.text(_photoFailure), findsOneWidget);
+      await _tapShare(tester);
+      await _tapPrimary(tester, '送る');
+      expect(find.text(ChatInput.photoFailedMessage), findsOneWidget);
       expect(fakes.storage.uploadedForEstimate,
           ['user-1/ai/photo-1.jpg', 'user-1/ai/photo-2.jpg']);
       expect(fakes.storage.uploaded, ['user-1/photo-3.jpg']);
@@ -1043,7 +1067,7 @@ void main() {
       return fakes;
     }
 
-    testWidgets('写真を外すと、その写真の上げた分（通常・推定用）を消す', (tester) async {
+    testWidgets('写真を外すと、その写真の上げた分（送る・推定用）を消す', (tester) async {
       final fakes = await uploadButNotWrite(tester);
 
       await _removePhoto(tester, 1);
@@ -1054,7 +1078,7 @@ void main() {
       );
     });
 
-    testWidgets('破棄して閉じると、上げたが書き込みに渡していない写真（通常・推定用）を消す', (tester) async {
+    testWidgets('破棄して閉じると、上げたが書き込みに渡していない写真（送る・推定用）を消す', (tester) async {
       final fakes = await uploadButNotWrite(tester);
 
       await _discard(tester);
@@ -1071,40 +1095,84 @@ void main() {
       );
     });
 
-    testWidgets('記録できたら、使わなかった写真（推定の前に上がった通常の写真）を消す', (tester) async {
+    testWidgets('スイッチをオフに戻して記録したら、写真はファイルのまま渡し、送るときに上げて使わなかった写真を閉じたあとに消す',
+        (tester) async {
+      final fakes = await uploadButNotWrite(tester);
+
+      await _tapShare(tester);
+      await _tapPrimary(tester, '記録する');
+
+      expect(fakes.service.createMealCalls.single.photos, [
+        OutboxPhotoInput.file(_photo(1)),
+        OutboxPhotoInput.file(_photo(2)),
+      ]);
+      expect(fakes.storage.uploaded, ['user-1/photo-3.jpg']);
+      expect(_sheet, findsNothing);
+      expect(
+        fakes.storage.deleted,
+        unorderedEquals([
+          'user-1/ai/photo-1.jpg',
+          'user-1/ai/photo-2.jpg',
+          'user-1/photo-3.jpg',
+        ]),
+      );
+    });
+
+    testWidgets('推定ありで記録できたら、送るときに上げて使わなかった写真を消す（推定に使った写真は渡したので消さない）',
+        (tester) async {
       final fakes = await _openSheet(tester);
       await tester.enterText(_contentField, '鮭');
       await _addPhoto(tester);
       await _addPhoto(tester);
       fakes.storage.failingFiles.add(_photo(2).path);
-      await _tapPrimary(tester, '記録する');
+      await _tapShare(tester);
+      await _tapPrimary(tester, '送る');
       expect(fakes.storage.uploaded, ['user-1/photo-1.jpg']);
 
       fakes.storage.failingFiles.clear();
+      await _tapShare(tester);
       await _estimate(tester);
       await _tapPrimary(tester, 'この内容で記録する');
 
-      expect(
-        fakes.service.createMealCalls.single.imagePaths,
-        ['user-1/ai/photo-2.jpg', 'user-1/ai/photo-3.jpg'],
-      );
+      expect(fakes.service.createMealCalls.single.photos, [
+        OutboxPhotoInput.stored('user-1/ai/photo-2.jpg'),
+        OutboxPhotoInput.stored('user-1/ai/photo-3.jpg'),
+      ]);
       expect(fakes.storage.deleted, ['user-1/photo-1.jpg']);
     });
 
-    testWidgets('書き込みに渡した写真は、その書き込みが失敗しても、外す・破棄で消さない', (tester) async {
+    testWidgets('送信に渡した写真は、その送信が失敗しても、外す・破棄で消さない', (tester) async {
       final service = FakeRecordWriteService()
         ..nextError = const SocketException('x');
       final fakes = await _openSheet(tester, service: service);
       await _addPhoto(tester);
       await _addPhoto(tester);
+      await _tapShare(tester);
 
-      await _tapPrimary(tester, '記録する');
-      expect(find.text(_longCreateFailure), findsOneWidget);
+      await _tapPrimary(tester, '送る');
+      expect(find.text(ChatInput.sendFailedMessage), findsOneWidget);
       await _removePhoto(tester, 2);
       expect(fakes.storage.deleted, isEmpty);
 
       await _discard(tester);
       expect(_sheet, findsNothing);
+      expect(fakes.storage.deleted, isEmpty);
+    });
+
+    testWidgets('推定ありの記録に渡した写真は、送信待ちになっても閉じたあとに消さない', (tester) async {
+      final service = FakeRecordWriteService()
+        ..outcome = RecordSubmitOutcome.queued;
+      final fakes = await _openSheet(tester, service: service);
+      await tester.enterText(_contentField, '鮭');
+      await _addPhoto(tester);
+      await _estimate(tester);
+
+      await _tapPrimary(tester, 'この内容で記録する');
+
+      expect(service.createMealCalls.single.photos,
+          [OutboxPhotoInput.stored('user-1/ai/photo-1.jpg')]);
+      expect(_sheet, findsNothing);
+      expect(find.text(_queuedCreate), findsOneWidget);
       expect(fakes.storage.deleted, isEmpty);
     });
   });
@@ -1234,14 +1302,18 @@ void main() {
       final call = fakes.service.updateMealCalls.single;
       expect(call.original, same(record));
       expect(call.draft, MealDraft(mealType: 'lunch', content: '鮭の塩焼き定食'));
-      expect(call.imagePaths, ['user-1/old-1.jpg', 'user-1/old-2.jpg']);
+      // 記録の写真は、もうストレージにある写真（stored）のまま渡す
+      expect(call.photos, [
+        OutboxPhotoInput.stored('user-1/old-1.jpg'),
+        OutboxPhotoInput.stored('user-1/old-2.jpg'),
+      ]);
       expect(call.recordedAt, isNull);
       expect(fakes.storage.uploadAttempts, isEmpty);
       expect(_sheet, findsNothing);
       expect(find.text('保存しました'), findsOneWidget);
     });
 
-    testWidgets('写真を外して足して保存: 残した写真と足した写真（上げたパス）を画面の順に渡す。外した写真はシートでは消さない',
+    testWidgets('写真を外して足して保存: 残した写真（パス）と足した写真（ファイル）を画面の順に渡す。シートは上げず、外した写真も消さない',
         (tester) async {
       final record = _manualMeal();
       final fakes = await _openSheet(tester, editing: record);
@@ -1252,9 +1324,12 @@ void main() {
 
       final call = fakes.service.updateMealCalls.single;
       expect(call.draft, MealDraft(mealType: 'dinner', content: '鮭の塩焼き'));
-      expect(call.imagePaths, ['user-1/old-2.jpg', 'user-1/photo-1.jpg']);
-      expect(fakes.storage.uploadAttempts, hasLength(1));
-      // 外した元の写真は、保存できたあとに service が消す
+      expect(call.photos, [
+        OutboxPhotoInput.stored('user-1/old-2.jpg'),
+        OutboxPhotoInput.file(_photo(1)),
+      ]);
+      expect(fakes.storage.uploadAttempts, isEmpty);
+      // 外した元の写真は、届いたあとに消す（service へ渡す並びから外れる）
       expect(fakes.storage.deleted, isEmpty);
       expect(find.text('保存しました'), findsOneWidget);
     });
@@ -1360,21 +1435,23 @@ void main() {
       expect(fakes.service.deleteCalls.single.imagePaths, isEmpty);
     });
 
-    testWidgets('写真を足して保存に失敗したあとの削除は、その写真も消すように渡す', (tester) async {
+    testWidgets('写真を足して保存に失敗したあとの削除は、記録の写真だけを渡す（足した写真はシートでは上げていない）',
+        (tester) async {
       final service = FakeRecordWriteService()
-        ..nextError = const SocketException('x');
+        ..nextError = _rejected('RECORDS_COLUMN_LOCKED');
       final record = _manualMeal();
       final fakes = await _openSheet(tester, editing: record, service: service);
 
       await _addPhoto(tester);
       await _tapPrimary(tester, '保存');
-      expect(find.text(_longUpdateFailure), findsOneWidget);
+      expect(find.text('保存できませんでした。'), findsOneWidget);
       await _delete(tester);
 
       expect(
         fakes.service.deleteCalls.single.imagePaths,
-        ['user-1/old-1.jpg', 'user-1/old-2.jpg', 'user-1/photo-1.jpg'],
+        ['user-1/old-1.jpg', 'user-1/old-2.jpg'],
       );
+      expect(fakes.storage.uploadAttempts, isEmpty);
       expect(fakes.storage.deleted, isEmpty);
       expect(find.text('削除しました'), findsOneWidget);
     });
@@ -1388,6 +1465,353 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(fakes.service.deleteCalls, isEmpty);
+      expect(_sheet, findsOneWidget);
+    });
+  });
+
+  group('送信待ち（記録する・保存する・削除は送信キューに通す）', () {
+    testWidgets('作成: 写真は上げずに選んだファイルを画面の順で渡す。送信待ちなら閉じて「送信待ちにしました。つながったら送ります」',
+        (tester) async {
+      final service = FakeRecordWriteService()
+        ..outcome = RecordSubmitOutcome.queued;
+      final fakes = await _openSheet(tester, service: service);
+      await tester.enterText(_contentField, '鮭とごはん');
+      await _addPhoto(tester);
+      await _addPhoto(tester);
+
+      await _tapPrimary(tester, '記録する');
+
+      final call = service.createMealCalls.single;
+      expect(call.draft, MealDraft(mealType: 'lunch', content: '鮭とごはん'));
+      expect(call.photos, [
+        OutboxPhotoInput.file(_photo(1)),
+        OutboxPhotoInput.file(_photo(2)),
+      ]);
+      expect(fakes.storage.uploadAttempts, isEmpty);
+      expect(fakes.storage.estimateUploadAttempts, isEmpty);
+      // 渡した写真は、送信待ちになっても消さない（シートは上げていない）
+      expect(fakes.storage.deleted, isEmpty);
+      expect(_sheet, findsNothing);
+      expect(find.text(_queuedCreate), findsOneWidget);
+      expect(find.text('記録しました'), findsNothing);
+    });
+
+    testWidgets('推定ありの作成: 推定で上げた写真のパス（stored）を画面の順で渡す。送信待ちのトースト',
+        (tester) async {
+      final service = FakeRecordWriteService()
+        ..outcome = RecordSubmitOutcome.queued;
+      final fakes = await _openSheet(tester, service: service);
+      await tester.enterText(_contentField, '鮭の塩焼き定食');
+      await _addPhoto(tester);
+      await _addPhoto(tester);
+      await _estimate(tester);
+
+      await _tapPrimary(tester, 'この内容で記録する');
+
+      final call = service.createMealCalls.single;
+      expect(call.photos, [
+        OutboxPhotoInput.stored('user-1/ai/photo-1.jpg'),
+        OutboxPhotoInput.stored('user-1/ai/photo-2.jpg'),
+      ]);
+      expect(
+        call.estimateColumns,
+        mealEstimationColumns(fakeMealEstimation, source: 'photo'),
+      );
+      expect(fakes.storage.uploadAttempts, isEmpty);
+      expect(fakes.storage.deleted, isEmpty);
+      expect(_sheet, findsNothing);
+      expect(find.text(_queuedCreate), findsOneWidget);
+    });
+
+    testWidgets(
+        '編集: 記録の写真はパス・足した写真はファイルで画面の順に渡す。送信待ちなら閉じて「変更を送信待ちにしました。つながったら送ります」',
+        (tester) async {
+      final service = FakeRecordWriteService()
+        ..outcome = RecordSubmitOutcome.queued;
+      final fakes =
+          await _openSheet(tester, editing: _manualMeal(), service: service);
+
+      await _addPhoto(tester);
+      await _removePhoto(tester, 1);
+      await _tapPrimary(tester, '保存');
+
+      expect(service.updateMealCalls.single.photos, [
+        OutboxPhotoInput.stored('user-1/old-2.jpg'),
+        OutboxPhotoInput.file(_photo(1)),
+      ]);
+      expect(fakes.storage.uploadAttempts, isEmpty);
+      expect(fakes.storage.deleted, isEmpty);
+      expect(_sheet, findsNothing);
+      expect(find.text(_queuedUpdate), findsOneWidget);
+      expect(find.text('保存しました'), findsNothing);
+    });
+
+    testWidgets('削除: 送信待ちなら閉じて「削除を送信待ちにしました。つながったら送ります」', (tester) async {
+      final service = FakeRecordWriteService()
+        ..outcome = RecordSubmitOutcome.queued;
+      final record = _manualMeal();
+      final fakes = await _openSheet(tester, editing: record, service: service);
+
+      await _delete(tester);
+
+      final call = service.deleteCalls.single;
+      expect(call.id, record.id);
+      expect(call.imagePaths, ['user-1/old-1.jpg', 'user-1/old-2.jpg']);
+      expect(fakes.storage.deleted, isEmpty);
+      expect(_sheet, findsNothing);
+      expect(find.text(_queuedDelete), findsOneWidget);
+      expect(find.text('削除しました'), findsNothing);
+    });
+
+    testWidgets('送る（スイッチ オン）は送信キューに通さない。送れたら「送りました」（届いた）', (tester) async {
+      final service = FakeRecordWriteService()
+        ..outcome = RecordSubmitOutcome.queued;
+      final fakes = await _openSheet(tester, service: service);
+      await _addPhoto(tester);
+      await _tapShare(tester);
+
+      await _tapPrimary(tester, '送る');
+
+      expect(service.sendCalls.single.imagePaths, ['user-1/photo-1.jpg']);
+      expect(fakes.storage.uploadAttempts, hasLength(1));
+      expect(service.createMealCalls, isEmpty);
+      expect(_sheet, findsNothing);
+      expect(find.text('送りました'), findsOneWidget);
+      expect(find.text(_queuedCreate), findsNothing);
+    });
+  });
+
+  group('送信待ちの行から開く（まだ端末にしかない写真 localPhotos）', () {
+    /// 送信待ちの値を重ねた行の、まだ端末にしかない写真の上げる先
+    const pendingPath = 'user-1/pending-1.jpg';
+
+    /// 送信待ちの値を重ねた行（写真の 1 枚目はまだ端末にしかない写真、2 枚目はもうストレージにある写真）
+    MealRecord pendingMeal() => _manualMeal(
+          id: 'meal-pending-1',
+          images: const [pendingPath, 'user-1/old-2.jpg'],
+          estimated: false,
+        );
+
+    /// まだ端末にしかない写真 → 端末のコピー（記録の写真に無いパスは使わない）
+    Map<String, File> localPhotos() => {
+          pendingPath: _outboxCopy,
+          'user-1/other.jpg': _photo(6),
+        };
+
+    Finder storageImageOf(String path) => find.byWidgetPredicate(
+          (widget) => widget is StorageImage && widget.value == path,
+        );
+
+    Finder fileImageOf(File file) => find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is FileImage &&
+              (widget.image as FileImage).file.path == file.path,
+        );
+
+    testWidgets(
+        '端末のコピーで並べ（署名 URL で読まない）、ほかの写真はパスで並べる。見た目は同じ。変えていなければ閉じるときに確認を出さない',
+        (tester) async {
+      final fakes = await _openSheet(
+        tester,
+        editing: pendingMeal(),
+        localPhotos: localPhotos(),
+      );
+
+      expect(find.bySemanticsLabel('写真 1'), findsOneWidget);
+      expect(find.bySemanticsLabel('写真 2'), findsOneWidget);
+      expect(find.bySemanticsLabel('写真 3'), findsNothing);
+      expect(fileImageOf(_outboxCopy), findsOneWidget);
+      expect(storageImageOf(pendingPath), findsNothing);
+      expect(storageImageOf('user-1/old-2.jpg'), findsOneWidget);
+      expect(fileImageOf(_photo(6)), findsNothing);
+      // 送信待ちの写真も、ほかの写真と同じ大きさ（72×72）・「×」で外せる
+      final local = tester.getSize(find.bySemanticsLabel('写真 1'));
+      expect(local, const Size(72, 72));
+      expect(tester.getSize(find.bySemanticsLabel('写真 2')), local);
+      expect(find.bySemanticsLabel('写真 1 を削除'), findsOneWidget);
+
+      await _close(tester);
+
+      expect(find.text('入力を破棄しますか？'), findsNothing);
+      expect(_sheet, findsNothing);
+      expect(fakes.service.log, isEmpty);
+    });
+
+    testWidgets('保存: 端末のコピーはファイルのまま、ほかはパスのまま、画面の順で渡す（シートは上げない）',
+        (tester) async {
+      final record = pendingMeal();
+      final fakes = await _openSheet(
+        tester,
+        editing: record,
+        localPhotos: localPhotos(),
+      );
+
+      await tester.enterText(_contentField, '鮭の塩焼き定食');
+      await _tapPrimary(tester, '保存');
+
+      final call = fakes.service.updateMealCalls.single;
+      expect(call.original, same(record));
+      expect(call.draft, MealDraft(mealType: 'dinner', content: '鮭の塩焼き定食'));
+      expect(call.photos, [
+        OutboxPhotoInput.file(_outboxCopy),
+        OutboxPhotoInput.stored('user-1/old-2.jpg'),
+      ]);
+      expect(fakes.storage.uploadAttempts, isEmpty);
+      expect(fakes.storage.deleted, isEmpty);
+      expect(_sheet, findsNothing);
+      expect(find.text('保存しました'), findsOneWidget);
+    });
+
+    testWidgets('端末のコピーの写真を外すと変更になり（閉じるときに確認）、保存で外した並びを渡す。シートはコピーも写真も消さない',
+        (tester) async {
+      final fakes = await _openSheet(
+        tester,
+        editing: pendingMeal(),
+        localPhotos: localPhotos(),
+      );
+
+      await _removePhoto(tester, 1);
+      await _close(tester);
+      expect(find.text('入力を破棄しますか？'), findsOneWidget);
+      await tester.tap(find.text('キャンセル'));
+      await tester.pumpAndSettle();
+      await _tapPrimary(tester, '保存');
+
+      expect(
+        fakes.service.updateMealCalls.single.photos,
+        [OutboxPhotoInput.stored('user-1/old-2.jpg')],
+      );
+      expect(fakes.storage.deleted, isEmpty);
+      expect(_outboxCopy.existsSync(), isTrue);
+    });
+
+    testWidgets('削除: 記録の写真の上げる先のパスを渡す（シートはコピーに触れない）', (tester) async {
+      final fakes = await _openSheet(
+        tester,
+        editing: pendingMeal(),
+        localPhotos: localPhotos(),
+      );
+
+      await _delete(tester);
+
+      expect(
+        fakes.service.deleteCalls.single.imagePaths,
+        [pendingPath, 'user-1/old-2.jpg'],
+      );
+      expect(fakes.storage.deleted, isEmpty);
+      expect(_outboxCopy.existsSync(), isTrue);
+      expect(find.text('削除しました'), findsOneWidget);
+    });
+  });
+
+  group('失敗（シートの中。入力と写真は残す）', () {
+    testWidgets('写真が原因の失敗（ストレージに拒まれた）: 写真の文言を主ボタンのすぐ上に。入力と写真は残り、送り直せる',
+        (tester) async {
+      final service = FakeRecordWriteService()
+        ..nextError =
+            const StorageException('Payload too large', statusCode: '413');
+      final fakes = await _openSheet(tester, service: service);
+      await tester.enterText(_contentField, '鮭');
+      await _addPhoto(tester);
+
+      await _tapPrimary(tester, '記録する');
+
+      expect(find.text(_photoFailure), findsOneWidget);
+      final notice = tester.getRect(find.byType(FcInlineNotice));
+      final button = tester.getRect(_button('記録する'));
+      expect(button.top - notice.bottom, AppSpacing.md);
+      expect(_textOf(tester, _contentField), '鮭');
+      expect(find.bySemanticsLabel('写真 1'), findsOneWidget);
+      expect(_sheet, findsOneWidget);
+      expect(fakes.storage.uploadAttempts, isEmpty);
+
+      await _tapPrimary(tester, '記録する');
+
+      expect(service.createMealCalls, hasLength(2));
+      expect(_sheet, findsNothing);
+      expect(find.text('記録しました'), findsOneWidget);
+    });
+
+    testWidgets('写真が原因の失敗（送信キューの写真のコピーが無い）: 保存でも写真の文言', (tester) async {
+      final service = FakeRecordWriteService()
+        ..nextError = const PathNotFoundException(
+          '/outbox/user-1/photos/photo-id.jpg',
+          OSError('No such file or directory', 2),
+        );
+      await _openSheet(tester, editing: _manualMeal(), service: service);
+      await _addPhoto(tester);
+
+      await _tapPrimary(tester, '保存');
+
+      expect(find.text(_photoFailure), findsOneWidget);
+      expect(find.bySemanticsLabel('写真 3'), findsOneWidget);
+      expect(_sheet, findsOneWidget);
+    });
+
+    testWidgets('端末に書けない（作成）: 「端末に保存できませんでした。もう一度お試しください。」。入力と写真は残る',
+        (tester) async {
+      final service = FakeRecordWriteService()
+        ..nextError = const OutboxStorageException('写真をコピーできませんでした');
+      await _openSheet(tester, service: service);
+      await tester.enterText(_contentField, '鮭');
+      await _addPhoto(tester);
+
+      await _tapPrimary(tester, '記録する');
+
+      expect(find.text(_deviceStorageFailure), findsOneWidget);
+      expect(find.text(_photoFailure), findsNothing);
+      expect(_textOf(tester, _contentField), '鮭');
+      expect(find.bySemanticsLabel('写真 1'), findsOneWidget);
+      expect(_sheet, findsOneWidget);
+    });
+
+    testWidgets('端末に書けない（保存・削除）: 同じ文言。シートは閉じない', (tester) async {
+      final service = FakeRecordWriteService()
+        ..nextError = const OutboxStorageException('キューを保存できませんでした');
+      await _openSheet(tester, editing: _manualMeal(), service: service);
+
+      await tester.enterText(_contentField, '鮭の塩焼き定食');
+      await _tapPrimary(tester, '保存');
+      expect(find.text(_deviceStorageFailure), findsOneWidget);
+      expect(_textOf(tester, _contentField), '鮭の塩焼き定食');
+
+      service.nextError = const OutboxStorageException('キューを保存できませんでした');
+      await _delete(tester);
+      expect(find.text(_deviceStorageFailure), findsOneWidget);
+      expect(service.log, ['updateMeal', 'deleteRecord']);
+      expect(_sheet, findsOneWidget);
+    });
+
+    testWidgets('拒否（42501）: 短い文言（写真の文言にはしない）。入力と写真は残る', (tester) async {
+      final service = FakeRecordWriteService()
+        ..nextError = _rejected('RECORDS_COLUMN_LOCKED');
+      await _openSheet(tester, service: service);
+      await tester.enterText(_contentField, '鮭');
+      await _addPhoto(tester);
+
+      await _tapPrimary(tester, '記録する');
+
+      expect(find.text('記録できませんでした。'), findsOneWidget);
+      expect(find.text(_photoFailure), findsNothing);
+      expect(_textOf(tester, _contentField), '鮭');
+      expect(find.bySemanticsLabel('写真 1'), findsOneWidget);
+      expect(_sheet, findsOneWidget);
+    });
+
+    testWidgets(
+        '送る（スイッチ オン）の失敗は、ストレージの例外でもチャットと同じ送信の文言（写真の文言に分けるのは記録する・保存するだけ）',
+        (tester) async {
+      final service = FakeRecordWriteService()
+        ..nextError = const StorageException('Bad request', statusCode: '400');
+      await _openSheet(tester, service: service);
+      await tester.enterText(_contentField, '鮭');
+      await _tapShare(tester);
+
+      await _tapPrimary(tester, '送る');
+
+      expect(find.text(ChatInput.sendFailedMessage), findsOneWidget);
+      expect(find.text(_photoFailure), findsNothing);
       expect(_sheet, findsOneWidget);
     });
   });
@@ -1413,7 +1837,9 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text(mealEstimationErrorText(_rateLimited)), findsOneWidget);
 
-      fakes.storage.failingFiles.add(_photo(1).path);
+      // 送る係の 1 回目で写真がストレージに拒まれた（写真の失敗の文言）
+      fakes.service.nextError =
+          const StorageException('Payload too large', statusCode: '413');
       await _tapPrimary(tester, '記録する');
       expect(tester.takeException(), isNull);
       expect(find.text(_photoFailure), findsOneWidget);

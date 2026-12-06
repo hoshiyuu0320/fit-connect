@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:fit_connect_mobile/core/theme/app_colors.dart';
@@ -20,7 +21,8 @@ void main() {
     signOutCount = 0;
   });
 
-  /// 画面を出す。[autoRetryInterval] が null なら、コンストラクタの既定のまま
+  /// 画面を出す。[autoRetryInterval] が null なら、コンストラクタの既定のまま。
+  /// [unsentCount] は未送信の記録の数（ログアウトの確認の本文が変わる）
   Future<void> pumpView(
     WidgetTester tester, {
     bool isRetrying = false,
@@ -29,6 +31,7 @@ void main() {
     ThemeData? theme,
     double textScale = 1.0,
     Size size = const Size(390, 844),
+    int unsentCount = 0,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -54,12 +57,14 @@ void main() {
                 isRetrying: isRetrying,
                 onRetry: onRetry,
                 onSignOut: onSignOut ?? defaultSignOut,
+                unsentCount: unsentCount,
               )
             : ClientLoadErrorView(
                 isRetrying: isRetrying,
                 onRetry: onRetry,
                 onSignOut: onSignOut ?? defaultSignOut,
                 autoRetryInterval: autoRetryInterval,
+                unsentCount: unsentCount,
               ),
       ),
     );
@@ -461,6 +466,97 @@ void main() {
       expect(dialogButton('キャンセル'), findsOneWidget);
       expect(dialogButton('ログアウト'), findsOneWidget);
       expect(signOutCount, 0);
+    });
+
+    test('未送信の記録の数（unsentCount）の既定は 0（確認の本文は「ログアウトしますか？」）', () {
+      final view = ClientLoadErrorView(
+        isRetrying: false,
+        onRetry: () {},
+        onSignOut: () async {},
+      );
+      expect(view.unsentCount, 0);
+    });
+
+    test('確認の本文: 未送信が 1 件以上なら件数の入った文、0 なら「ログアウトしますか？」', () {
+      expect(logoutConfirmationMessage(0), 'ログアウトしますか？');
+      expect(
+        logoutConfirmationMessage(1),
+        'まだ送っていない記録が 1 件あります。ログアウトすると、これらは送られません。',
+      );
+      expect(
+        logoutConfirmationMessage(12),
+        'まだ送っていない記録が 12 件あります。ログアウトすると、これらは送られません。',
+      );
+    });
+
+    testWidgets(
+        '未送信の記録があれば、確認の本文で件数と、ログアウトすると送られないことを伝える（題・ボタンはそのまま）',
+        (tester) async {
+      await pumpView(tester, unsentCount: 3);
+
+      await openLogoutDialog(tester);
+
+      const message = 'まだ送っていない記録が 3 件あります。ログアウトすると、これらは送られません。';
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('ログアウトしますか？'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('ログアウト'),
+        ),
+        findsNWidgets(2), // タイトルと確認ボタン
+      );
+      expect(dialogButton('キャンセル'), findsOneWidget);
+      expect(dialogButton('ログアウト'), findsOneWidget);
+      // 件数は文の中の普通の文字（色・太さで強調しない）。行数を決めない
+      final content = tester.widget<Text>(find.text(message));
+      expect(content.style, isNull);
+      expect(content.maxLines, isNull);
+      expect(signOutCount, 0);
+
+      // 「ログアウト」で、いつもどおり onSignOut を呼ぶ
+      await tester.tap(dialogButton('ログアウト'));
+      await tester.pumpAndSettle();
+      expect(signOutCount, 1);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('小さい画面（320×568）+ 文字拡大 2.0: 未送信の本文は縮めずに折り返して切れず、「ログアウト」まで押せる',
+        (tester) async {
+      await pumpView(
+        tester,
+        size: const Size(320, 568),
+        textScale: 2.0,
+        unsentCount: 12,
+      );
+      await tester.ensureVisible(find.text('ログアウト'));
+      await tester.pumpAndSettle();
+      await openLogoutDialog(tester);
+
+      expect(tester.takeException(), isNull);
+      const message = 'まだ送っていない記録が 12 件あります。ログアウトすると、これらは送られません。';
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(message));
+      // 折り返して何行にもなる（1 行に収めるために縮めない）・行数で切らない
+      expect(paragraph.textScaler, const TextScaler.linear(2.0));
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(
+        paragraph.size.height,
+        greaterThan(paragraph.getFullHeightForCaret(const TextPosition(offset: 0)) * 2),
+      );
+      // 本文は横にはみ出さない
+      final dialog = tester.getRect(find.byType(AlertDialog));
+      final messageRect = tester.getRect(find.text(message));
+      expect(messageRect.left, greaterThanOrEqualTo(dialog.left));
+      expect(messageRect.right, lessThanOrEqualTo(dialog.right));
+      // 確認のボタンは画面の中にあり、押せる
+      expect(
+        tester.getRect(dialogButton('ログアウト')).bottom,
+        lessThanOrEqualTo(568),
+      );
+      await tester.tap(dialogButton('ログアウト'));
+      await tester.pumpAndSettle();
+      expect(signOutCount, 1);
+      expect(tester.takeException(), isNull);
     });
 
     for (final brightness in [Brightness.light, Brightness.dark]) {

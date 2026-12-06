@@ -6,6 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase show User;
 import 'package:fit_connect_mobile/features/auth/data/account_deletion_repository.dart';
 import 'package:fit_connect_mobile/features/home/providers/notification_navigation_provider.dart';
+import 'package:fit_connect_mobile/features/outbox/providers/outbox_queue.dart';
+import 'package:fit_connect_mobile/features/outbox/services/outbox_sender.dart';
 import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
 import 'package:fit_connect_mobile/services/supabase_service.dart';
 import 'package:fit_connect_mobile/services/notification_service.dart';
@@ -69,7 +71,10 @@ class AuthNotifier extends _$AuthNotifier {
   /// gotrue は [signOut] を通らずに signedOut を出すことがある（リフレッシュトークンが使えず、
   /// 更新をやり直さないときなど）。そのときも、ログアウトした端末で記録のリマインダーが鳴り続けたり、
   /// 押された通知が次のログインへ持ち越されたりしないよう、[clearSignedOutState] で片付ける
-  /// （[signOut] からのログアウトでも呼ばれる。片付けは何度してもよい）
+  /// （[signOut] からのログアウトでも呼ばれる。片付けは何度してもよい）。
+  ///
+  /// 送信キューはここでは消さない（自動のサインアウトでは残し、同じアカウントで入り直したら送る。
+  /// キューのファイルはアカウントごと。消すのは手動のログアウトの [signOut] だけ。設計 D6）
   void _onSignedOut() {
     try {
       final reminderSync = ref.read(recordReminderSyncProvider);
@@ -93,20 +98,25 @@ class AuthNotifier extends _$AuthNotifier {
     );
   }
 
-  /// サインアウト
+  /// サインアウト（利用者が選んだログアウト。設定・読み込み失敗の画面のログアウトと、アカウントの削除）
   ///
   /// FCM トークンを消し（ログインしている間でないと消せない）、auth のサインアウトをしてから、
-  /// 記録のリマインダーなどを片付ける（[signOutAndClearState]。サインアウトに失敗しても片付ける）
+  /// 記録のリマインダーなどを片付ける（[signOutAndClearState]。サインアウトに失敗しても片付ける）。
+  /// そのあとで送信キューの送る係を止め、このアカウントの未送信（キューと写真のコピー）を消す
+  /// （[_discardOutbox]。サインアウトが例外を投げても行う。設計 D6）
   Future<void> signOut() async {
     // 片付けで使うものは、サインアウトの前に読んでおく（サインアウトすると、この Notifier は
     // signedOut を受けて作り直し・破棄される）
     final reminderSync = ref.read(recordReminderSyncProvider);
     final container = ref.container;
+    // サインアウトするアカウント（FCM トークンと送信キューを消す相手）
+    final userId = SupabaseService.client.auth.currentUser?.id;
+    final outboxSender = ref.read(outboxSenderProvider);
+    final outboxQueue = ref.read(outboxQueueProvider.notifier);
 
     // iOS/Androidのみ: ログアウト前にFCMトークンをDBから削除
     if (defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.android) {
-      final userId = SupabaseService.client.auth.currentUser?.id;
       if (userId != null) {
         try {
           await NotificationService.clearTokenFromSupabase(userId, 'client');
@@ -116,14 +126,23 @@ class AuthNotifier extends _$AuthNotifier {
         }
       }
     }
-    // サインアウトしてから、記録のリマインダーの予約・表示中の通知、取っておいた通知のタップ、
-    // 通知を押したときの「開く先」を片付ける（次のアカウントへ持ち越さない）
-    await signOutAndClearState(
-      signOut: () => SupabaseService.client.auth.signOut(),
-      reminderSync: reminderSync,
-      invalidateNotificationNavigation: () =>
-          container.invalidate(notificationNavigationProvider),
-    );
+    try {
+      // サインアウトしてから、記録のリマインダーの予約・表示中の通知、取っておいた通知のタップ、
+      // 通知を押したときの「開く先」を片付ける（次のアカウントへ持ち越さない）
+      await signOutAndClearState(
+        signOut: () => SupabaseService.client.auth.signOut(),
+        reminderSync: reminderSync,
+        invalidateNotificationNavigation: () =>
+            container.invalidate(notificationNavigationProvider),
+      );
+    } finally {
+      // サインアウトが例外を投げても（オフラインで /logout に届かないなど。端末のセッションはもう消えている）消す
+      await _discardOutbox(
+        sender: outboxSender,
+        queue: outboxQueue,
+        uid: userId,
+      );
+    }
     // 署名URLキャッシュを破棄（別アカウントで再ログインした際に持ち越さない）
     SignedUrlCache.instance.clear();
   }
@@ -132,7 +151,7 @@ class AuthNotifier extends _$AuthNotifier {
   ///
   /// delete-account Edge Function がバックエンドの全データ
   /// （clients + CASCADE / messages / Storage / auth.users）を削除する。
-  /// 成功後は signOut() でローカルセッションを破棄し、
+  /// 成功後は signOut() でローカルセッションを破棄し（端末の送信キューもそこで消す）、
   /// app.dart の認証 StreamBuilder がウェルカム画面へ遷移させる。
   /// 注: FCMトークンは auth.users ごと消えるため掃除は本来不要だが、
   /// signOut 内の clearTokenFromSupabase は対象行が無くても
@@ -194,6 +213,31 @@ Future<void> signOutAndClearState({
       reminderSync: reminderSync,
       invalidateNotificationNavigation: invalidateNotificationNavigation,
     );
+  }
+}
+
+/// 手動のログアウト（[AuthNotifier.signOut]）の最後に、送信キューの送る係を止め（[OutboxSender.stop]）、
+/// アカウント [uid] のキューのファイルと写真のコピーを消す（[OutboxQueue.clearAccount]。[uid] が null なら
+/// 消さない）。端末を人に渡すときに、前の人の記録を残さない（設計 D6・計画上の判断 14）。
+/// どちらの失敗もログに出すだけで、例外は投げない（ログアウトは済んでいる）。
+///
+/// gotrue から来た signedOut（期限切れなどの自動のログアウト）と、残ったセッションのサインアウト
+/// （app.dart の `_signOutStaleSessionIfNeeded`）では呼ばない（同じアカウントで入り直せば送れるように）
+Future<void> _discardOutbox({
+  required OutboxSender sender,
+  required OutboxQueue queue,
+  required String? uid,
+}) async {
+  try {
+    sender.stop();
+  } catch (e) {
+    debugPrint('[Auth] 送信キューの送る係を止められませんでした: $e');
+  }
+  if (uid == null) return;
+  try {
+    await queue.clearAccount(uid);
+  } catch (e) {
+    debugPrint('[Auth] 送信キューを消せませんでした: $e');
   }
 }
 

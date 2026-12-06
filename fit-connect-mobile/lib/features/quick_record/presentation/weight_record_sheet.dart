@@ -33,39 +33,54 @@ import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
 // 編集 `showWeightRecordSheet(context, editing: record)`（手入力の行からだけ開く）:
 // - 題名「体重の記録を編集」・主ボタン「保存」・下に「この記録を削除」。スイッチは出さない
 // - 保存は service が元の行と比べて、変えた列だけを送る。日時は選び直したときだけ渡す
+// - 送信待ちの行（送信待ちの値を重ねた行。フェーズ10.4）から開いたときも同じ（分かれ道は無い。
+//   重ねた値を元の行として渡し、service が送信待ちの項目にまとめる）
 //
 // 共通:
 // - 検証は、体重の欄を離れたときと主ボタンを押したとき（欄のすぐ下）。主ボタンは押せない状態にしない
-// - 書き込みの失敗は主ボタンのすぐ上（入力は残す。入力を変えたら消す）
-// - 書き込み中は入力と操作を固め、シートは閉じない（枠の RecordSheetFrame）
-// - 成功したらシートを閉じ、シートを開いたページの messenger で短いトースト
+// - 書き込みの失敗（拒否・端末に保存できない）は主ボタンのすぐ上（入力は残す。入力を変えたら消す）
+// - 書き込み中は入力と操作を固め、シートは閉じない（枠の RecordSheetFrame。service は最長 5 秒で返る）
+// - 届いた・送信待ちにしたらシートを閉じ、シートを開いたページの messenger で短いトースト
+//   （届いた「記録しました」など、送信待ち「送信待ちにしました。つながったら送ります」など）
 // ============================================
 
-/// 体重の記録のシートを開く。[editing] を渡すと、その記録（手入力の行）の編集になる。
+/// 体重の記録のシートを開く。[editing] を渡すと、その記録（手入力の行・送信待ちの行）の編集になる。
 ///
-/// 記録・送信・保存・削除が通ったらシートを閉じ、「記録しました」「送りました」「保存しました」
-/// 「削除しました」を短く出す（messenger はシートを開く前に、このページのものを取っておく）。
+/// 記録・送信・保存・削除が届いたらシートを閉じ、「記録しました」「送りました」「保存しました」
+/// 「削除しました」を短く出す。送信待ちにした（[RecordSubmitOutcome.queued]）ときは
+/// [RecordWriteAction.queuedText]（「送信待ちにしました。つながったら送ります」など）を出す
+/// （messenger はシートを開く前に、このページのものを取っておく）。
 /// 閉じる・破棄では何も出さない。記録のシートがもう開いているときは開かない（[showRecordSheet]）
 Future<void> showWeightRecordSheet(
   BuildContext context, {
   WeightRecord? editing,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
-  final done = await showRecordSheet<RecordWriteAction>(
+  final done = await showRecordSheet<
+      ({RecordWriteAction action, RecordSubmitOutcome outcome})>(
     context,
     builder: (_) => WeightRecordSheet(editing: editing),
   );
-  if (done != null) showRecordToast(messenger, done.successText);
+  if (done == null) return;
+  final (:action, :outcome) = done;
+  showRecordToast(
+    messenger,
+    switch (outcome) {
+      RecordSubmitOutcome.delivered => action.successText,
+      RecordSubmitOutcome.queued => action.queuedText,
+    },
+  );
 }
 
 /// 体重の記録のシートの中身（[showWeightRecordSheet] が開く）。
 ///
 /// 入力（下書き）はこの State が持つ。書き込みは [recordWriteServiceProvider]。
-/// 書き込みが通ったら、した操作（[RecordWriteAction]）を `Navigator.pop` で返す
+/// 書き込みが通ったら（届いた・送信待ちにした）、した操作（[RecordWriteAction]）と結果
+/// （[RecordSubmitOutcome]。「トレーナーにも送る」は送れたら届いた）の組を `Navigator.pop` で返す
 class WeightRecordSheet extends ConsumerStatefulWidget {
   const WeightRecordSheet({super.key, this.editing});
 
-  /// 編集する記録（手入力の行）。null なら作成
+  /// 編集する記録（手入力の行。送信待ちの値を重ねた行も同じ）。null なら作成
   final WeightRecord? editing;
 
   /// 体重が読めないときの知らせ（欄のすぐ下）
@@ -247,7 +262,13 @@ class _WeightRecordSheetState extends ConsumerState<WeightRecordSheet> {
     return _messageId = _uuid.v4();
   }
 
-  /// 主ボタン: 検証して、記録する・送る・保存する。通ったらシートを閉じる
+  /// 書き込みが通ったら（届いた・送信待ちにした）、した操作 [action] と結果 [outcome] を返してシートを閉じる
+  /// （トーストは [showWeightRecordSheet] が結果で選ぶ）
+  void _closeWith(RecordWriteAction action, RecordSubmitOutcome outcome) {
+    if (mounted) Navigator.of(context).pop((action: action, outcome: outcome));
+  }
+
+  /// 主ボタン: 検証して、記録する・送る・保存する。通ったら（届いた・送信待ちにした）シートを閉じる
   Future<void> _submit() async {
     if (_locked) return;
     if (!_validateWeight()) {
@@ -267,24 +288,27 @@ class _WeightRecordSheetState extends ConsumerState<WeightRecordSheet> {
       _saving = true;
       _failure = null;
     });
+    final RecordSubmitOutcome outcome;
     try {
       if (editing != null) {
-        await service.updateWeight(
+        outcome = await service.updateWeight(
           original: editing,
           draft: draft,
           recordedAt: _changedRecordedAt,
         );
       } else if (share) {
-        // 送るときの日時はいつも「今」（送った時刻。日時の行は押せない）
+        // 送るときの日時はいつも「今」（送った時刻。日時の行は押せない）。
+        // 送信キューに通さないので、送れたら届いた
         await service.sendToTrainer(
           messageId: _messageIdFor((draft: draft, recordedAt: null)),
           kind: RecordKind.weight,
           text: weightTagText(draft),
           tags: weightMessageTags(draft),
         );
+        outcome = RecordSubmitOutcome.delivered;
       } else {
         final recordedAt = _recordedAt;
-        await service.createWeight(
+        outcome = await service.createWeight(
           id: _recordIdFor((draft: draft, recordedAt: recordedAt)),
           draft: draft,
           recordedAt: recordedAt,
@@ -299,10 +323,10 @@ class _WeightRecordSheetState extends ConsumerState<WeightRecordSheet> {
       });
       return;
     }
-    if (mounted) Navigator.of(context).pop(action);
+    _closeWith(action, outcome);
   }
 
-  /// 「この記録を削除」: 確かめてから消す。通ったらシートを閉じる
+  /// 「この記録を削除」: 確かめてから消す。通ったら（届いた・送信待ちにした）シートを閉じる
   Future<void> _delete() async {
     final editing = _editing;
     if (editing == null || _locked) return;
@@ -318,8 +342,10 @@ class _WeightRecordSheetState extends ConsumerState<WeightRecordSheet> {
       _deleting = true;
       _failure = null;
     });
+    final RecordSubmitOutcome outcome;
     try {
-      await service.deleteRecord(kind: RecordKind.weight, id: editing.id);
+      outcome =
+          await service.deleteRecord(kind: RecordKind.weight, id: editing.id);
     } catch (e) {
       debugPrint('[WeightRecordSheet] delete に失敗しました: $e');
       if (!mounted) return;
@@ -329,7 +355,7 @@ class _WeightRecordSheetState extends ConsumerState<WeightRecordSheet> {
       });
       return;
     }
-    if (mounted) Navigator.of(context).pop(RecordWriteAction.delete);
+    _closeWith(RecordWriteAction.delete, outcome);
   }
 
   @override

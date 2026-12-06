@@ -4,9 +4,11 @@ import 'dart:io';
 import 'package:fit_connect_mobile/features/exercise_records/models/exercise_record_model.dart';
 import 'package:fit_connect_mobile/features/meal_records/models/meal_estimation_result.dart';
 import 'package:fit_connect_mobile/features/meal_records/models/meal_record_model.dart';
+import 'package:fit_connect_mobile/features/outbox/models/outbox_item.dart';
 import 'package:fit_connect_mobile/features/quick_record/data/meal_estimator.dart';
 import 'package:fit_connect_mobile/features/quick_record/data/record_photo_storage.dart';
 import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_write_feedback.dart';
 import 'package:fit_connect_mobile/features/quick_record/providers/record_write_service.dart';
 import 'package:fit_connect_mobile/features/weight_records/models/weight_record_model.dart';
 
@@ -19,8 +21,10 @@ import 'package:fit_connect_mobile/features/weight_records/models/weight_record_
 //
 // どれも同じ考え:
 // - 呼ばれた引数を、呼ばれた順に残す（失敗した試行も含む）
-// - 失敗させられる（保存・推定は nextError で次の 1 回だけ。写真は failingFiles のファイルを上げない）
+// - 失敗させられる（保存・推定は nextError で次の 1 回だけ。写真は failingFiles のファイルを上げない。
+//   決めたパスへ上げる uploadToPath は uploadToPathErrors のパスで例外を投げる）
 // - Completer（hold）で、終わるまで返さないようにできる（「保存中」「推定しています…」の画面を確かめる）
+// - 保存の作成・編集・削除は outcome を返す（既定は届いた。送信待ちを確かめるときは queued にする）
 
 /// [FakeRecordWriteService.sendToTrainer] に渡された内容
 typedef SentToTrainer = ({
@@ -44,12 +48,17 @@ class FakeRecordWriteService implements RecordWriteService {
   /// 渡すと、呼び出しはこれが終わるまで返らない（保存中の画面を確かめる）
   Completer<void>? hold;
 
+  /// 作成・編集・削除が（失敗しなければ）返す結果。既定は届いた。送信待ちのトーストを確かめるときは queued
+  RecordSubmitOutcome outcome = RecordSubmitOutcome.delivered;
+
   final createWeightCalls =
       <({String id, WeightDraft draft, DateTime? recordedAt})>[];
 
+  /// 食事の作成。[photos] は渡された写真、imagePaths はそのパスの並び（[pathsOfPhotos]）
   final createMealCalls = <({
     String id,
     MealDraft draft,
+    List<OutboxPhotoInput> photos,
     List<String> imagePaths,
     Map<String, dynamic>? estimateColumns,
     DateTime? recordedAt,
@@ -64,9 +73,11 @@ class FakeRecordWriteService implements RecordWriteService {
     DateTime? recordedAt,
   })>[];
 
+  /// 食事の編集。[photos] は渡された写真、imagePaths はそのパスの並び（[pathsOfPhotos]）
   final updateMealCalls = <({
     MealRecord original,
     MealDraft draft,
+    List<OutboxPhotoInput> photos,
     List<String> imagePaths,
     DateTime? recordedAt,
   })>[];
@@ -85,6 +96,18 @@ class FakeRecordWriteService implements RecordWriteService {
   @override
   Duration get refreshDelay => Duration.zero;
 
+  @override
+  Duration get queueWait => recordQueueWait;
+
+  /// 写真 [photos] のパスの並び（stored はバケット相対パス、file はファイルのパス）
+  static List<String> pathsOfPhotos(List<OutboxPhotoInput> photos) => [
+        for (final photo in photos)
+          switch (photo) {
+            OutboxStoredPhotoInput(:final path) => path,
+            OutboxFilePhotoInput(:final file) => file.path,
+          },
+      ];
+
   /// 呼び出し 1 回分（[nextError] を取り出し、[hold] を待ち、例外があれば投げる）
   Future<void> _call(String name) async {
     log.add(name);
@@ -95,90 +118,98 @@ class FakeRecordWriteService implements RecordWriteService {
     if (error != null) throw error;
   }
 
+  /// 作成・編集・削除の呼び出し 1 回分（[_call] のあと、[outcome] を返す）
+  Future<RecordSubmitOutcome> _submit(String name) async {
+    await _call(name);
+    return outcome;
+  }
+
   @override
-  Future<void> createWeight({
+  Future<RecordSubmitOutcome> createWeight({
     required String id,
     required WeightDraft draft,
     DateTime? recordedAt,
   }) {
     createWeightCalls.add((id: id, draft: draft, recordedAt: recordedAt));
-    return _call('createWeight');
+    return _submit('createWeight');
   }
 
   @override
-  Future<void> createMeal({
+  Future<RecordSubmitOutcome> createMeal({
     required String id,
     required MealDraft draft,
-    List<String> imagePaths = const [],
+    List<OutboxPhotoInput> photos = const [],
     Map<String, dynamic>? estimateColumns,
     DateTime? recordedAt,
   }) {
     createMealCalls.add((
       id: id,
       draft: draft,
-      imagePaths: List.of(imagePaths),
+      photos: List.of(photos),
+      imagePaths: pathsOfPhotos(photos),
       estimateColumns: estimateColumns,
       recordedAt: recordedAt,
     ));
-    return _call('createMeal');
+    return _submit('createMeal');
   }
 
   @override
-  Future<void> createExercise({
+  Future<RecordSubmitOutcome> createExercise({
     required String id,
     required ExerciseDraft draft,
     DateTime? recordedAt,
   }) {
     createExerciseCalls.add((id: id, draft: draft, recordedAt: recordedAt));
-    return _call('createExercise');
+    return _submit('createExercise');
   }
 
   @override
-  Future<void> updateWeight({
+  Future<RecordSubmitOutcome> updateWeight({
     required WeightRecord original,
     required WeightDraft draft,
     DateTime? recordedAt,
   }) {
     updateWeightCalls
         .add((original: original, draft: draft, recordedAt: recordedAt));
-    return _call('updateWeight');
+    return _submit('updateWeight');
   }
 
   @override
-  Future<void> updateMeal({
+  Future<RecordSubmitOutcome> updateMeal({
     required MealRecord original,
     required MealDraft draft,
-    required List<String> imagePaths,
+    required List<OutboxPhotoInput> photos,
     DateTime? recordedAt,
   }) {
     updateMealCalls.add((
       original: original,
       draft: draft,
-      imagePaths: List.of(imagePaths),
+      photos: List.of(photos),
+      imagePaths: pathsOfPhotos(photos),
       recordedAt: recordedAt,
     ));
-    return _call('updateMeal');
+    return _submit('updateMeal');
   }
 
   @override
-  Future<void> updateExercise({
+  Future<RecordSubmitOutcome> updateExercise({
     required ExerciseRecord original,
     required ExerciseDraft draft,
     DateTime? recordedAt,
   }) {
     updateExerciseCalls
         .add((original: original, draft: draft, recordedAt: recordedAt));
-    return _call('updateExercise');
+    return _submit('updateExercise');
   }
 
   @override
-  Future<void> deleteRecord({
+  Future<RecordSubmitOutcome> deleteRecord({
     required RecordKind kind,
     required String id,
     List<String> imagePaths = const [],
   }) {
     deleteCalls.add((kind: kind, id: id, imagePaths: List.of(imagePaths)));
-    return _call('deleteRecord');
+    return _submit('deleteRecord');
   }
 
   @override
@@ -221,6 +252,13 @@ class FakeRecordPhotoStorage implements RecordPhotoStorage {
   /// [uploadForEstimate] で上がった写真のパス（`{userId}/ai/photo-<n>.jpg`。返した順）
   final uploadedForEstimate = <String>[];
 
+  /// [uploadToPath] に渡されたファイルとパス（呼ばれた順。[uploadToPathErrors] で失敗した試行も含む）
+  final uploadToPathAttempts = <({File file, String path})>[];
+
+  /// [uploadToPath] で上がったパス（返した順）。同じパスへ何度上げても成功で、そのたびに残す
+  /// （本物も、同じパスにもうあれば重複として成功を返す）
+  final uploadedToPath = <String>[];
+
   /// [delete] に渡されたパス（呼ばれた順。[deleteError] で失敗した試行も含む）
   final deleted = <String>[];
 
@@ -228,7 +266,12 @@ class FakeRecordPhotoStorage implements RecordPhotoStorage {
   /// [hold] を待ったあとに見るので、待っている間に変えてもよい
   final failingFiles = <String>{};
 
-  /// 渡すと、[upload]・[uploadForEstimate] はこれが終わるまで返らない（上げている途中の画面を確かめる）
+  /// ここにあるパスへの [uploadToPath] は、その例外を投げる（呼ぶたびに。消せば上がる）。
+  /// 通信の失敗（`SocketException`）・時間切れ（`TimeoutException`）・拒否（`StorageException`）・
+  /// 写真のコピーが無い（`PathNotFoundException`）の代わり。[hold] を待ったあとに見るので、待っている間に変えてもよい
+  final uploadToPathErrors = <String, Object>{};
+
+  /// 渡すと、[upload]・[uploadForEstimate]・[uploadToPath] はこれが終わるまで返らない（上げている途中を確かめる）
   Completer<void>? hold;
 
   /// 渡すと [delete] がこの例外を投げる（本物は投げないが、呼び出し側の守りを確かめる）
@@ -259,6 +302,16 @@ class FakeRecordPhotoStorage implements RecordPhotoStorage {
     if (failingFiles.contains(file.path)) return null;
     _uploadCount++;
     return '$folder/photo-$_uploadCount.jpg';
+  }
+
+  @override
+  Future<void> uploadToPath(File file, String path) async {
+    uploadToPathAttempts.add((file: file, path: path));
+    final gate = hold;
+    if (gate != null) await gate.future;
+    final error = uploadToPathErrors[path];
+    if (error != null) throw error;
+    uploadedToPath.add(path);
   }
 
   @override

@@ -169,7 +169,8 @@ class FcRowValue extends StatelessWidget {
 /// 1 行（アイコン ＋ タイトル ＋ 補足 ＋ 右側 ＋ 末尾アイコン）。[FcRowsCard] の中に並べて使う。
 ///
 /// - 左: [icon]（18 / accent。[color] を渡すとタイトルと同じ色）または任意の [leading]
-/// - 中: [title]（16・行高 1.5）＋ [caption]（12 / textSecondary）。折り返す
+/// - 中: [title]（16・行高 1.5）＋ [caption]（12 / textSecondary）。折り返す。
+///   [status] を渡すと、補足の行の先頭に置いて補足と並べる（幅が足りなければ補足を次の行へ折り返す）
 /// - 右: [trailing]（[FcRowValue] か任意の Widget。幅は画面の半分まで）
 /// - 末尾: 右向き chevron（16 / textSecondary）、[externalLink] なら外部リンク。
 ///   [chevron] が null のときは **onTap があれば表示**（`chevron: false` で消せる）
@@ -186,6 +187,7 @@ class FcListRow extends StatelessWidget {
     this.icon,
     this.leading,
     this.caption,
+    this.status,
     this.trailing,
     this.color,
     this.chevron,
@@ -211,6 +213,7 @@ class FcListRow extends StatelessWidget {
     this.semanticLabel,
   })  : toggleValue = value,
         onToggle = onChanged,
+        status = null,
         trailing = null,
         chevron = false,
         externalLink = false,
@@ -226,6 +229,16 @@ class FcListRow extends StatelessWidget {
 
   /// タイトルの下の補足（caption）
   final String? caption;
+
+  /// 補足の行の先頭に置く状態の表示（送信キューのラベル「送信待ち」など。既定のコンストラクタだけ）。
+  ///
+  /// [caption] と横に並べ、幅が足りない（狭い画面・文字の拡大）ときは [caption] を次の行へ折り返す
+  /// （行数・高さを固定しない）。色だけで伝えず、文字（とアイコン）で出す Widget を渡す。
+  ///
+  /// 読み上げ: タイトル・補足・値から作る読み上げには [status] の文字が入らない（Widget の中の文字は読めない）。
+  /// [status] を渡すときは、[semanticLabel] にその文字を入れること
+  /// （例 `semanticLabel: '12月5日（金）7:30、61.1 kg。送信待ち。編集する'`）
+  final Widget? status;
 
   /// 右側の値・操作。[FcRowValue] を使うと定型の見た目になる
   final Widget? trailing;
@@ -243,7 +256,7 @@ class FcListRow extends StatelessWidget {
   final VoidCallback? onTap;
   final FcRowDensity density;
 
-  /// 読み上げの上書き（null ならタイトル・補足・値から作る）
+  /// 読み上げの上書き（null ならタイトル・補足・値から作る）。[status] を渡すときは、その文字を入れて渡す
   final String? semanticLabel;
 
   /// [FcListRow.toggle] のときだけ非 null
@@ -318,7 +331,18 @@ class FcListRow extends StatelessWidget {
                     style: AppTextStyles.body(context)
                         .copyWith(color: color ?? colors.textPrimary),
                   ),
-                  if (caption != null)
+                  if (status != null)
+                    // 状態を先頭に、補足を横に並べる。入らなければ補足を次の行へ（どちらも中で折り返す）
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        status!,
+                        if (caption != null)
+                          Text(caption!, style: AppTextStyles.caption(context)),
+                      ],
+                    )
+                  else if (caption != null)
                     Text(caption!, style: AppTextStyles.caption(context)),
                 ],
               ),
