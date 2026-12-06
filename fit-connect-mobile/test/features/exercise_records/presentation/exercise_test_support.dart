@@ -9,9 +9,11 @@ import 'package:fit_connect_mobile/features/auth/providers/current_user_provider
 import 'package:fit_connect_mobile/features/exercise_records/data/exercise_repository.dart';
 import 'package:fit_connect_mobile/features/exercise_records/models/exercise_record_model.dart';
 import 'package:fit_connect_mobile/features/exercise_records/providers/exercise_records_provider.dart';
+import 'package:fit_connect_mobile/features/messages/utils/message_tag_parser.dart';
 import 'package:fit_connect_mobile/features/workout/data/workout_repository.dart';
 import 'package:fit_connect_mobile/features/workout/models/workout_assignment_exercise_model.dart';
 import 'package:fit_connect_mobile/features/workout/models/workout_assignment_model.dart';
+import 'package:fit_connect_mobile/features/workout/presentation/workout_completion_message.dart';
 import 'package:fit_connect_mobile/features/workout/providers/workout_provider.dart';
 import 'package:fit_connect_mobile/shared/models/period_filter.dart';
 
@@ -176,6 +178,8 @@ ExerciseRecord testExercise(
   double? distance,
   double? calories,
   String source = 'message',
+  String? messageId,
+  ExerciseRecordSourceMessage? sourceMessage,
 }) {
   return ExerciseRecord(
     id: id,
@@ -187,8 +191,66 @@ ExerciseRecord testExercise(
     calories: calories,
     recordedAt: recordedAt,
     source: source,
+    messageId: messageId,
     createdAt: recordedAt,
     updatedAt: recordedAt,
+    sourceMessage: sourceMessage,
+  );
+}
+
+/// メッセージ [text]（タグはアプリと同じ parseMessageTags で付ける）からサーバーが作った運動の記録。
+/// 元のメッセージ（[ExerciseRecord.sourceMessage]）付き
+ExerciseRecord testMessageExercise(
+  String id,
+  String type,
+  DateTime recordedAt,
+  String text, {
+  String? memo,
+  int? duration,
+  double? calories,
+}) {
+  return testExercise(
+    id,
+    type,
+    recordedAt,
+    memo: memo,
+    duration: duration,
+    calories: calories,
+    messageId: 'message-$id',
+    sourceMessage: ExerciseRecordSourceMessage(
+      tags: parseMessageTags(text),
+      content: text,
+    ),
+  );
+}
+
+/// アプリでワークアウトを完了したときに、サーバー（parse-message-tags）が完了報告から作る運動の記録。
+/// 元のメッセージは本物の組み立て（buildWorkoutCompletionMessage）で作る。
+/// サーバーと同じく、種類は other、メモは本文、消費カロリーは本文の「消費カロリー」から
+ExerciseRecord testCompletionReportExercise(
+  String id,
+  DateTime recordedAt, {
+  required String planTitle,
+  int? calories,
+  String? feedback,
+  String type = 'other',
+}) {
+  final message = buildWorkoutCompletionMessage(
+    planTitle: planTitle,
+    feedback: feedback,
+    calories: calories,
+  );
+  return testExercise(
+    id,
+    type,
+    recordedAt,
+    memo: message.content,
+    calories: calories?.toDouble(),
+    messageId: 'message-$id',
+    sourceMessage: ExerciseRecordSourceMessage(
+      tags: message.tags,
+      content: message.content,
+    ),
   );
 }
 

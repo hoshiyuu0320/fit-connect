@@ -7,6 +7,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:fit_connect_mobile/features/exercise_records/models/exercise_record_model.dart';
 import 'package:fit_connect_mobile/features/exercise_records/presentation/screens/exercise_record_screen.dart';
 import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/completed_workout_card.dart';
+import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_kind.dart';
 import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_month_calendar.dart';
 import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_record_card.dart';
 import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_week_calendar.dart';
@@ -413,6 +414,183 @@ void main() {
         size: const Size(320, 3400),
       );
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('ワークアウトの完了報告から作られた運動の記録（プランの完了と二重にしない）', () {
+    // アプリで完了すると、割り当てを completed にしたうえで完了報告（タグ #運動:完了）を送り、
+    // サーバーがそれを運動の記録（種類 other・消費カロリーは本文から）にもする。
+    // [plan]（月曜 7:30 に完了・280 kcal）を完了したときに届いた完了報告の記録
+    final report = testCompletionReportExercise(
+      'report-1',
+      thisWeekAt(0, 7, 31),
+      planTitle: '全身',
+      calories: 280,
+      feedback: 'スクワットのフォームを意識できました。',
+    );
+
+    /// 一覧に並んだカード（運動の記録は id、プランの完了は 'plan:' + 割り当ての id）
+    List<String> listedIds(WidgetTester tester) => [
+          for (final widget in tester.widgetList(find.byWidgetPredicate(
+            (w) => w is ExerciseRecordCard || w is CompletedWorkoutCard,
+          )))
+            widget is ExerciseRecordCard
+                ? widget.record.id
+                : 'plan:${(widget as CompletedWorkoutCard).assignment.id}',
+        ];
+
+    testWidgets('一覧はプランの完了の 1 件だけ（完了報告の「その他」のカードを出さない）', (tester) async {
+      await pumpDefault(
+        tester,
+        exerciseRepository: exercises([running, plank, report]),
+      );
+
+      // 月曜の 21:00 プランク → 18:20 ランニング → 7:30 プランの完了（7:31 の完了報告は出さない）
+      expect(listedIds(tester), ['plank-1', 'run-1', 'plan:plan-1']);
+      expect(find.text('プランの完了'), findsOneWidget);
+      expect(find.textContaining('本日のワークアウトプラン'), findsNothing);
+      expect(find.text('消費 280 kcal'), findsOneWidget);
+    });
+
+    testWidgets('合計は 1 回として数え、消費カロリーも 2 倍にしない', (tester) async {
+      await pumpDefault(
+        tester,
+        exerciseRepository: exercises([running, plank, report]),
+      );
+
+      // 完了報告の記録が無いときと同じ: 合計 3回 / 筋トレ 2回 / 有酸素 1回 / 600 kcal（入力があった2件）
+      expect(find.text('3回'), findsOneWidget);
+      expect(find.text('2回'), findsOneWidget);
+      expect(find.text('1回'), findsOneWidget);
+      expect(find.text('入力があった2件の合計'), findsOneWidget);
+      expect(find.text('600 kcal'), findsOneWidget);
+    });
+
+    testWidgets('週のカレンダーの印・種類の絞り込みにも入らない', (tester) async {
+      await pumpDefault(
+        tester,
+        exerciseRepository: exercises([running, plank, report]),
+      );
+
+      // 月曜の系統に、完了報告の記録（その他）が混ざらない
+      final week = tester.widget<ExerciseWeekCalendar>(
+        find.byType(ExerciseWeekCalendar),
+      );
+      expect(week.kindsByDay, {
+        thisWeekAt(0, 0, 0): {ExerciseKind.strength, ExerciseKind.cardio},
+      });
+
+      await tester.tap(find.text('筋トレ').first);
+      await tester.pumpAndSettle();
+      expect(listedIds(tester), ['plank-1', 'plan:plan-1']);
+
+      await tester.tap(find.text('すべて'));
+      await tester.pumpAndSettle();
+      expect(listedIds(tester), ['plank-1', 'run-1', 'plan:plan-1']);
+    });
+
+    testWidgets('今月: 0 時をまたいで届いた完了報告の記録で、翌日に印を付けない', (tester) async {
+      final now = DateTime.now();
+      // 1 日の 23:50 に完了し、完了報告は 2 日の 0:05 に届いた
+      final latePlan = testAssignment(
+        'late-plan',
+        DateTime(now.year, now.month, 1, 23, 50),
+      );
+      final lateReport = testCompletionReportExercise(
+        'late-report',
+        DateTime(now.year, now.month, 2, 0, 5),
+        planTitle: '全身',
+      );
+      await pumpDefault(
+        tester,
+        exerciseRepository: exercises([lateReport]),
+        workoutRepository: FakeWorkoutRepository([latePlan]),
+      );
+
+      await tester.tap(find.text('今月'));
+      await tester.pumpAndSettle();
+      final month = tester.widget<ExerciseMonthCalendar>(
+        find.byType(ExerciseMonthCalendar),
+      );
+      expect(month.recordedDays, {DateTime(now.year, now.month, 1)});
+      expect(listedIds(tester), ['plan:late-plan']);
+    });
+
+    testWidgets('2026-02 より前の形（本文の先頭に #運動:完了。種類がランニングになっていた）も除く',
+        (tester) async {
+      final legacy = testExercise(
+        'legacy-1',
+        'running',
+        thisWeekAt(0, 7, 32),
+        memo: '本日のワークアウトプラン「全身」を達成しました！',
+        messageId: 'message-legacy-1',
+        sourceMessage: const ExerciseRecordSourceMessage(
+          tags: ['#運動:完了'],
+          content: '#運動:完了 本日のワークアウトプラン「全身」を達成しました！',
+        ),
+      );
+      await pumpDefault(tester, exerciseRepository: exercises([plank, legacy]));
+
+      expect(listedIds(tester), ['plank-1', 'plan:plan-1']);
+      // 合計 2回・筋トレ 2回。有酸素は 0回（ランニングとして数えない）
+      expect(find.text('2回'), findsNWidgets(2));
+      expect(find.text('0回'), findsOneWidget);
+    });
+
+    testWidgets('手で付けた記録・ほかのメッセージからの記録は残す（「完了」を含む運動のメッセージも）', (tester) async {
+      final manual = testExercise(
+        'manual-1',
+        'strength_training',
+        thisWeekAt(0, 20, 0),
+        memo: 'ベンチプレス 3セット',
+        source: 'manual',
+      );
+      final walking = testMessageExercise(
+        'walk-1',
+        'cardio',
+        thisWeekAt(0, 19, 0),
+        '#運動:有酸素 ウォーキング 30分',
+        memo: 'ウォーキング 30分',
+        duration: 30,
+      );
+      // アプリは「完了」を含むのでタグを #運動:完了 にする（サーバーの種類は other）が、完了報告ではない
+      final squat = testMessageExercise(
+        'squat-1',
+        'other',
+        thisWeekAt(0, 22, 0),
+        '#運動:筋トレ スクワット完了 30分',
+        memo: '#運動:筋トレ スクワット完了 30分',
+        duration: 30,
+      );
+      expect(squat.sourceMessage?.tags, ['#運動:完了']);
+      await pumpDefault(
+        tester,
+        exerciseRepository: exercises([manual, walking, squat, report]),
+      );
+
+      expect(
+        listedIds(tester),
+        ['squat-1', 'manual-1', 'walk-1', 'plan:plan-1'],
+      );
+      // 合計 4回 / 筋トレ 2回（手で付けた記録・プランの完了）/ 有酸素 1回
+      expect(find.text('4回'), findsOneWidget);
+      expect(find.text('2回'), findsOneWidget);
+      expect(find.text('1回'), findsOneWidget);
+    });
+
+    testWidgets('完了報告の送信に失敗していた（記録が無い）ときは、プランの完了だけが出る', (tester) async {
+      await pumpDefault(
+        tester,
+        exerciseRepository: exercises(const <ExerciseRecord>[]),
+      );
+
+      expect(listedIds(tester), ['plan:plan-1']);
+      expect(find.text('まだ記録がありません'), findsNothing);
+      // 合計 1回・筋トレ 1回・有酸素 0回・消費カロリー 280 kcal（入力があった1件）
+      expect(find.text('1回'), findsNWidgets(2));
+      expect(find.text('0回'), findsOneWidget);
+      expect(find.text('入力があった1件の合計'), findsOneWidget);
+      expect(find.text('280 kcal'), findsOneWidget);
     });
   });
 }
