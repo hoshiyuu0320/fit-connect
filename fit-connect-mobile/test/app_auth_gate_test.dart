@@ -19,11 +19,18 @@ import 'package:fit_connect_mobile/features/consent/data/consent_repository.dart
 import 'package:fit_connect_mobile/features/home/presentation/screens/home_screen.dart';
 import 'package:fit_connect_mobile/features/home/presentation/screens/main_screen.dart';
 import 'package:fit_connect_mobile/features/messages/providers/messages_provider.dart';
+import 'package:fit_connect_mobile/features/outbox/data/outbox_store.dart';
+import 'package:fit_connect_mobile/features/outbox/models/outbox_item.dart';
+import 'package:fit_connect_mobile/features/outbox/services/outbox_sender.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
+import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
 import 'package:fit_connect_mobile/features/record_streak/providers/record_streak_provider.dart';
 import 'package:fit_connect_mobile/features/sleep_records/providers/morning_dialog_provider.dart';
 
 import 'features/home/home_test_support.dart'
     show normalHomeOverrides, sampleClient;
+import 'features/outbox/fakes.dart';
+import 'features/record_reminders/fake_record_reminder_sync.dart';
 
 /// 同意済みの ConsentRepository。認証ゲートの同意ゲートが、同意ダイアログを出さずに通す。
 /// Supabase には出ない
@@ -40,6 +47,42 @@ class _NoMorningDialog extends MorningDialog {
   @override
   Future<bool> build() async => false;
 }
+
+/// 送信キューの送る係の偽物。呼ばれたこと（start・onResumed・onPaused・stop）を [calls] に残すだけで、
+/// 送らない（タイマーも作らない）
+class _RecordingOutboxSender extends OutboxSender {
+  _RecordingOutboxSender(super.ref, this.calls);
+
+  final List<String> calls;
+
+  @override
+  void start() => calls.add('start');
+
+  @override
+  void onResumed() => calls.add('onResumed');
+
+  @override
+  void onPaused() => calls.add('onPaused');
+
+  @override
+  void stop() => calls.add('stop');
+}
+
+/// ログインしているアカウント（setUp の端末のセッション）
+const _userId = 'client-1';
+
+/// [_userId] のキューに残っている送信待ちの体重の記録
+OutboxItem _pendingWeight(String id) => OutboxItem(
+      id: id,
+      uid: _userId,
+      clientId: _userId,
+      kind: RecordKind.weight,
+      operation: OutboxOperation.create,
+      recordId: 'record-$id',
+      values: const {'weight': 61.1},
+      pressedAt: DateTime.utc(2026, 12, 5, 22),
+      queuedAt: DateTime.utc(2026, 12, 5, 22),
+    );
 
 /// クライアントを取得できたとき（MainScreen のホームが出る）に必要な差し替え。
 /// Supabase・端末の機能には出ない。
@@ -67,6 +110,10 @@ List<Override> _mainScreenOverrides() => [
 ///
 /// 取得できた場合の MainScreen は、タブのうち今のタブ（ホーム）だけが作られる。
 /// ホームの provider は home_test_support.dart でまとめて差し替える。
+///
+/// 送信キュー（フェーズ10.4）: クライアントが分かったら送る係を始め、前面・背面を知らせること。
+/// 手動のログアウト（読み込み失敗の画面）ではキューを消し、残ったセッションのサインアウトでは消さないこと。
+/// 送る係とキューの端末の保存は偽物（送らない・ファイルに触れない）
 void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
@@ -87,9 +134,17 @@ void main() {
   /// clients の取得の結果。テストごとに差し替える（既定は失敗 = オフライン）
   late Future<Client?> Function() fetchClient;
 
+  /// 送信キューの端末の保存（偽物。テストの前に項目を入れておける）
+  late FakeOutboxStore outboxStore;
+
+  /// 送る係が呼ばれたこと（呼ばれた順）
+  late List<String> senderCalls;
+
   setUp(() async {
     fetchCount = 0;
     fetchClient = () => Future<Client?>.error(Exception('offline'));
+    outboxStore = FakeOutboxStore();
+    senderCalls = <String>[];
 
     // コールドスタートで、端末に残っていたセッションが復元された状態にする
     // （起動時と同じ initialSession が流れる）。前のテストでサインアウトしていても、
@@ -137,6 +192,11 @@ void main() {
           fetchCount++;
           return fetchClient();
         }),
+        // 送信キュー: 端末のファイルに触れず、送る係は呼ばれたことを残すだけ
+        outboxStoreProvider.overrideWithValue(outboxStore),
+        outboxSenderProvider.overrideWith(
+          (ref) => _RecordingOutboxSender(ref, senderCalls),
+        ),
       ],
     );
     // ウィジェットの木が外れたあと（テストの本体が終わったあと）に破棄される
@@ -576,6 +636,142 @@ void main() {
       expect(find.byType(MainScreen), findsNothing);
       expect(find.byType(AlertDialog), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('送信キュー（フェーズ10.4）', () {
+    /// アプリの状態を [state] にする（テストが途中で失敗しても前面に戻す）
+    Future<void> setLifecycle(
+      WidgetTester tester,
+      AppLifecycleState state,
+    ) async {
+      addTearDown(
+        () => tester.binding
+            .handleAppLifecycleStateChanged(AppLifecycleState.resumed),
+      );
+      tester.binding.handleAppLifecycleStateChanged(state);
+      await tester.pump();
+    }
+
+    testWidgets('クライアントが分かったら送る係を 1 回だけ始める（取り直しでは始め直さない）', (tester) async {
+      fetchClient = () => Future<Client?>.value(sampleClient());
+      final container = await pumpApp(
+        tester,
+        overrides: _mainScreenOverrides(),
+      );
+
+      expect(find.byType(MainScreen), findsOneWidget);
+      expect(senderCalls, ['start']);
+
+      // 取り直し（設定画面での更新後など）。同じクライアントなので始め直さない
+      container.invalidate(currentClientProvider);
+      await tester.pumpAndSettle();
+
+      expect(fetchCount, 2);
+      expect(senderCalls, ['start']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('背面（hidden・paused）で onPaused、前面に戻ると onResumed（inactive では何もしない）',
+        (tester) async {
+      fetchClient = () => Future<Client?>.value(sampleClient());
+      await pumpApp(tester, overrides: _mainScreenOverrides());
+      expect(senderCalls, ['start']);
+      senderCalls.clear();
+
+      // 前面から背面へ（resumed → inactive → hidden → paused）
+      await setLifecycle(tester, AppLifecycleState.inactive);
+      expect(senderCalls, isEmpty);
+      await setLifecycle(tester, AppLifecycleState.hidden);
+      expect(senderCalls, ['onPaused']);
+      await setLifecycle(tester, AppLifecycleState.paused);
+      expect(senderCalls, ['onPaused', 'onPaused']);
+
+      // 背面から前面へ（paused → hidden → inactive → resumed）
+      senderCalls.clear();
+      await setLifecycle(tester, AppLifecycleState.hidden);
+      await setLifecycle(tester, AppLifecycleState.inactive);
+      expect(senderCalls, ['onPaused']);
+      await setLifecycle(tester, AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(senderCalls, ['onPaused', 'onResumed']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('読み込み失敗の画面（クライアントが分からない）では始めない。前面・背面は知らせる', (tester) async {
+      await pumpApp(tester);
+      expect(find.byType(ClientLoadErrorView), findsOneWidget);
+      expect(senderCalls, isEmpty);
+
+      await setLifecycle(tester, AppLifecycleState.paused);
+      await setLifecycle(tester, AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(senderCalls, ['onPaused', 'onResumed']);
+    });
+
+    testWidgets(
+        '読み込み失敗の画面のログアウト: 未送信があれば確認の本文で件数を伝え、'
+        'ログアウトしたら送る係を止めて、このアカウントのキューを消す', (tester) async {
+      outboxStore.files[_userId] = [_pendingWeight('a'), _pendingWeight('b')];
+      await pumpApp(
+        tester,
+        overrides: [
+          // ログアウトの片付け（リマインダーの取り消し）を偽物にする。本物はローカル通知の初期化
+          // （NotificationService.ensureLocalNotificationsInitialized。一度だけ作る）を待ち、それが前のテストで
+          // 作られていると、このテストの中では終わらない（片付けのあとの送信キューの消去まで進まない）
+          recordReminderSyncProvider
+              .overrideWithValue(FakeRecordReminderSync()),
+        ],
+      );
+      expect(find.byType(ClientLoadErrorView), findsOneWidget);
+
+      await tester.tap(find.text('ログアウト'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('まだ送っていない記録が 2 件あります。ログアウトすると、これらは送られません。'),
+        findsOneWidget,
+      );
+      expect(find.text('ログアウトしますか？'), findsNothing);
+      // 確認の段階では、まだ消さない
+      expect(outboxStore.files[_userId], hasLength(2));
+      expect(senderCalls, isNot(contains('stop')));
+
+      await tester.tap(dialogButton('ログアウト'));
+      await settleSignOut(tester);
+
+      expect(currentSession(), isNull);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
+      expect(senderCalls, contains('stop'));
+      expect(outboxStore.files.containsKey(_userId), isFalse);
+      expect(outboxStore.log, contains('clear:$_userId'));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('残ったセッションのサインアウト（clients の行が無い）では、キューを消さず、送る係も止めない',
+        (tester) async {
+      outboxStore.files[_userId] = [_pendingWeight('a')];
+      fetchClient = () async => null;
+      // 片付けが最後まで進むように偽物にする（上のテストと同じ理由）
+      final reminderSync = FakeRecordReminderSync();
+
+      await pumpApp(
+        tester,
+        overrides: [recordReminderSyncProvider.overrideWithValue(reminderSync)],
+      );
+      await settleSignOut(tester);
+
+      expect(currentSession(), isNull);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
+      // サインアウトの片付けは済んでいる
+      expect(reminderSync.cancelAllCalls, greaterThanOrEqualTo(1));
+      // 同じアカウントで入り直せば送れるように残す
+      expect(outboxStore.files[_userId], hasLength(1));
+      expect(outboxStore.log.where((entry) => entry.startsWith('clear:')),
+          isEmpty);
+      expect(senderCalls, isNot(contains('stop')));
+      expect(senderCalls, isNot(contains('start')));
     });
   });
 }

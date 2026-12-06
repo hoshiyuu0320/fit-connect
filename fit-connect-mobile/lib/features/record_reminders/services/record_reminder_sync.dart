@@ -2,12 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugPrint, defaultTargetPlatform;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show Ref;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
+import 'package:fit_connect_mobile/features/outbox/models/outbox_snapshot.dart';
+import 'package:fit_connect_mobile/features/outbox/providers/outbox_queue.dart';
 import 'package:fit_connect_mobile/features/record_reminders/data/record_reminder_settings_storage.dart';
 import 'package:fit_connect_mobile/features/record_reminders/data/reminder_status_repository.dart';
+import 'package:fit_connect_mobile/features/record_reminders/domain/queued_record_kinds.dart';
 import 'package:fit_connect_mobile/features/record_reminders/domain/reminder_planner.dart';
 import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
 import 'package:fit_connect_mobile/features/record_reminders/services/reminder_notification_scheduler.dart';
@@ -31,7 +35,14 @@ typedef PendingWorkoutDatesFetcher = Future<Set<String>> Function({
   required String toDateKey,
 });
 
-/// 「記録済み」を DB で確かめる項目（運動は割り当てで決まるので含まない）
+/// 今日（[nowJst] の日本時間の日）の [userId] の送信待ちの記録（送信キューの作成）から、記録済みとみなす項目を読む
+/// （readQueuedRecordedTodayFromOutbox と同じ形。数え方は queuedRecordedKindsToday）
+typedef QueuedRecordedTodayReader = Future<Set<ReminderKind>> Function({
+  required String userId,
+  required tz.TZDateTime nowJst,
+});
+
+/// 「記録済み」を DB・送信待ちで確かめる項目（運動は割り当てで決まるので含まない）
 const _recordedKinds = {
   ReminderKind.weight,
   ReminderKind.breakfast,
@@ -43,13 +54,16 @@ const _recordedKinds = {
 ///
 /// - [refresh]: 設定・今日の記録・運動の予定日から「あるべき予約」を作り、端末の予約との差分だけを
 ///   取り消し・予約する（Android の起動・ログイン時は、すべて予約し直す。[rescheduleAllOnSignIn]）。
-///   同時には走らせず、走っている間に来た要求は1回にまとめて、走り終えた後に走らせる
+///   同時には走らせず、走っている間に来た要求は1回にまとめて、走り終えた後に走らせる。
+///   今日の記録は、DB・送信待ちの記録（送信キュー。フェーズ10.4 設計 D4）・送ったタグからの推定を合わせる
 /// - [onMessageSent]: 送ったタグから今日記録した項目を推定し、その日のうちは「記録済み」として扱う
 ///   （記録はサーバーが非同期に作るので、送った直後の DB にはまだ無い）
 /// - [cancelAll]: ログアウト時に、リマインダーの予約と表示中の通知をすべて消す
 ///
 /// どれも呼び出し元へ例外を投げない（失敗はログに出すだけ）。
 class RecordReminderSync {
+  /// [readQueuedRecordedToday] は、今日の送信待ちの記録から記録済みとみなす項目を読む関数
+  /// （省略時は送信待ちを数えない。recordReminderSyncProvider は送信キューから読む）
   RecordReminderSync({
     required RecordReminderSettingsStorage storage,
     required RecordedTodayFetcher fetchRecordedToday,
@@ -57,6 +71,7 @@ class RecordReminderSync {
     required ReminderNotificationScheduler scheduler,
     required String? Function() currentUserId,
     required Future<String?> Function() currentClientId,
+    QueuedRecordedTodayReader? readQueuedRecordedToday,
     this.rescheduleAllOnSignIn = false,
     tz.TZDateTime Function()? now,
     Future<void> Function()? ensureInitialized,
@@ -66,6 +81,8 @@ class RecordReminderSync {
         _scheduler = scheduler,
         _currentUserId = currentUserId,
         _currentClientId = currentClientId,
+        _readQueuedRecordedToday =
+            readQueuedRecordedToday ?? _noQueuedRecordedToday,
         _now = now ?? _nowInJst,
         _ensureInitialized = ensureInitialized ??
             NotificationService.ensureLocalNotificationsInitialized;
@@ -74,6 +91,16 @@ class RecordReminderSync {
   final RecordedTodayFetcher _fetchRecordedToday;
   final PendingWorkoutDatesFetcher _fetchPendingWorkoutDates;
   final ReminderNotificationScheduler _scheduler;
+
+  /// 今日の送信待ちの記録から、記録済みとみなす項目を読む
+  final QueuedRecordedTodayReader _readQueuedRecordedToday;
+
+  /// 送信待ちを数えない（[readQueuedRecordedToday] を省略したとき）
+  static Future<Set<ReminderKind>> _noQueuedRecordedToday({
+    required String userId,
+    required tz.TZDateTime nowJst,
+  }) async =>
+      <ReminderKind>{};
 
   /// auth のユーザー ID（ログインしていなければ null）
   final String? Function() _currentUserId;
@@ -217,19 +244,26 @@ class RecordReminderSync {
 
       final now = _now();
       final todayKey = jstDateKeyOf(now);
-      // 2つの読み込みは並べて走らせる（どちらも例外を投げない）
-      final recordedFuture = settings.enabledKinds.any(_recordedKinds.contains)
+      // 読み込みは並べて走らせる（どれも例外を投げない）。今日の記録は、DB も送信待ちも、
+      // 記録の項目（体重・食事）がオンのときだけ読む
+      final readsRecorded = settings.enabledKinds.any(_recordedKinds.contains);
+      final recordedFuture = readsRecorded
           ? _loadRecordedToday(userId, clientId, now, todayKey)
+          : Future.value(<ReminderKind>{});
+      final queuedFuture = readsRecorded
+          ? _loadQueuedRecordedToday(userId, now)
           : Future.value(<ReminderKind>{});
       final workoutFuture = settings.settingOf(ReminderKind.workout).enabled
           ? _loadPendingWorkoutDates(userId, clientId, now, todayKey)
           : Future.value(<String>{});
       final recordedInDb = await recordedFuture;
+      final queuedToday = await queuedFuture;
       final pendingWorkoutDates = await workoutFuture;
 
       final sent = _sentToday;
       final recordedToday = {
         ...recordedInDb,
+        ...queuedToday,
         if (sent != null && sent.isFor(userId, todayKey)) ...sent.value,
       };
       final planned = planReminders(
@@ -280,7 +314,8 @@ class RecordReminderSync {
         '[RecordReminderSync] $reason: あるべき予約 ${planned.length}件'
         '${rescheduleAll ? '（端末の予約一覧を信用せず、すべて予約し直し）' : ''}'
         '（端末 ${pending.length}件 → 取り消し $cancelled件・予約 $scheduled件・失敗 $failed件。'
-        '今日の記録済み ${recordedToday.length}件・運動の予定日 ${pendingWorkoutDates.length}日）',
+        '今日の記録済み ${recordedToday.length}件〈うち送信待ち ${queuedToday.length}件〉・'
+        '運動の予定日 ${pendingWorkoutDates.length}日）',
       );
     } catch (e) {
       debugPrint('[RecordReminderSync] 予約し直しエラー（$reason）: $e');
@@ -305,6 +340,19 @@ class RecordReminderSync {
       debugPrint('[RecordReminderSync] 今日の記録を読めませんでした'
           '（${usable ? '同じ日に読めた結果を使います' : '記録なしとして予約します'}）: $e');
       return usable ? last.value : <ReminderKind>{};
+    }
+  }
+
+  /// 今日の送信待ちの記録から、記録済みとみなす項目（送信キュー）。読めなければ空（ログに出し、予約し直しは続ける）
+  Future<Set<ReminderKind>> _loadQueuedRecordedToday(
+    String userId,
+    tz.TZDateTime now,
+  ) async {
+    try {
+      return await _readQueuedRecordedToday(userId: userId, nowJst: now);
+    } catch (e) {
+      debugPrint('[RecordReminderSync] 送信待ちの記録を読めませんでした（送信待ちなしとして予約します）: $e');
+      return <ReminderKind>{};
     }
   }
 
@@ -369,7 +417,8 @@ RecordReminderSettingsStorage recordReminderSettingsStorage(
   return RecordReminderSettingsStorage();
 }
 
-/// 記録のリマインダーの予約し直し（アプリで1つ。送ったタグからの推定と読めた結果をメモリに持つ）
+/// 記録のリマインダーの予約し直し（アプリで1つ。送ったタグからの推定と読めた結果をメモリに持つ）。
+/// 送信待ちの記録は、予約し直すたびに送信キューから読む（作るときにはキューに触れない）
 @Riverpod(keepAlive: true)
 RecordReminderSync recordReminderSync(RecordReminderSyncRef ref) {
   // ReminderStatusRepository は作るときに SupabaseService.client を読むので、初めて読むときに作る
@@ -388,6 +437,12 @@ RecordReminderSync recordReminderSync(RecordReminderSyncRef ref) {
       fromDateKey: fromDateKey,
       toDateKey: toDateKey,
     ),
+    readQueuedRecordedToday: ({required userId, required nowJst}) =>
+        readQueuedRecordedTodayFromOutbox(
+      ref,
+      userId: userId,
+      nowJst: nowJst,
+    ),
     scheduler: const FlnReminderNotificationScheduler(),
     // Android はプラグインの予約一覧に、OS のアラームが消えた予約が残ることがあるので、
     // 起動・ログインのたびにすべて予約し直す（RecordReminderSync.rescheduleAllOnSignIn）
@@ -403,4 +458,34 @@ RecordReminderSync recordReminderSync(RecordReminderSyncRef ref) {
       }
     },
   );
+}
+
+/// 予約し直しが、送信キューの読み込みを待つ長さ（[readQueuedRecordedTodayFromOutbox]）
+const Duration reminderOutboxLoadWait = Duration(seconds: 3);
+
+/// 今日（[nowJst] の日本時間の日）の [userId] の送信待ちの記録から、記録済みとみなす項目
+/// （recordReminderSyncProvider が予約し直しで、DB の今日の記録を読むときに一緒に呼ぶ。フェーズ10.4 設計 D4・
+/// 計画 Task 10。数え方は [queuedRecordedKindsToday]）。
+///
+/// 呼ばれたときに、送信キュー（[outboxQueueProvider]）の読み込みが終わるまで待ってから数える（起動直後に、
+/// 端末のファイルを読み終える前の空のキューで今日の分を予約しないため）。読み込みが失敗した・[wait] までに
+/// 終わらないときは、今の状態が読み込み済みならそれで、そうでなければ送信待ちなしとして数える（ログに出す）。
+/// 今の状態も読めない（container の破棄のあとなど）ときは投げる（RecordReminderSync が送信待ちなしとして扱う）
+Future<Set<ReminderKind>> readQueuedRecordedTodayFromOutbox(
+  Ref ref, {
+  required String userId,
+  required tz.TZDateTime nowJst,
+  Duration wait = reminderOutboxLoadWait,
+}) async {
+  OutboxSnapshot snapshot;
+  try {
+    snapshot =
+        await ref.read(outboxQueueProvider.notifier).whenLoaded().timeout(wait);
+  } catch (e) {
+    final current = ref.read(outboxQueueProvider);
+    snapshot = current.loaded ? current : OutboxSnapshot.empty;
+    debugPrint('[RecordReminderSync] 送信キューの読み込みを待てませんでした'
+        '（${current.loaded ? '今の状態で数えます' : '送信待ちなしとして予約します'}）: $e');
+  }
+  return queuedRecordedKindsToday(snapshot, userId: userId, nowJst: nowJst);
 }

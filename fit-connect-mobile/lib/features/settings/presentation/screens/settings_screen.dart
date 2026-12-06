@@ -12,9 +12,12 @@ import 'package:fit_connect_mobile/features/health/providers/health_provider.dar
 import 'package:fit_connect_mobile/core/providers/theme_provider.dart';
 import 'package:fit_connect_mobile/features/app_update/providers/force_update_provider.dart';
 import 'package:fit_connect_mobile/features/auth/data/client_repository.dart';
+import 'package:fit_connect_mobile/features/auth/presentation/widgets/client_load_error_view.dart'
+    show logoutConfirmationMessage;
 import 'package:fit_connect_mobile/features/auth/providers/auth_provider.dart';
 import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
 import 'package:fit_connect_mobile/features/consent/legal_links.dart';
+import 'package:fit_connect_mobile/features/outbox/providers/outbox_queue.dart';
 import 'package:fit_connect_mobile/features/record_reminders/models/record_reminder_settings.dart';
 import 'package:fit_connect_mobile/features/record_reminders/presentation/screens/record_reminder_settings_screen.dart';
 import 'package:fit_connect_mobile/features/record_reminders/providers/record_reminder_settings_provider.dart';
@@ -972,12 +975,16 @@ void _showProfileImagePicker(
   }
 }
 
+/// ログアウトの確認ダイアログ。ログアウト（AuthNotifier.signOut）でこのアカウントの送信キューを消すので、
+/// 未送信（待ち・送信中・送れなかった）があれば、本文で送られなくなることを伝える
+/// （[logoutConfirmationMessage]。件数は開いたときのもの）
 void _showLogoutDialog(BuildContext context, WidgetRef ref) {
+  final unsentCount = ref.read(outboxQueueProvider).unsentCount;
   showDialog(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: const Text('ログアウト'),
-      content: const Text('ログアウトしますか？'),
+      content: Text(logoutConfirmationMessage(unsentCount)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(),
@@ -1369,5 +1376,76 @@ Widget previewDeleteAccountDialogStep2() {
         ),
       ),
     ),
+  );
+}
+
+/// プレビュー用: ログアウトの確認ダイアログ（_showLogoutDialog と同じ形。押しても何もしない）
+class _PreviewLogoutDialog extends StatelessWidget {
+  const _PreviewLogoutDialog({required this.unsentCount});
+
+  final int unsentCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Scaffold(
+      body: Center(
+        child: AlertDialog(
+          title: const Text('ログアウト'),
+          content: Text(logoutConfirmationMessage(unsentCount)),
+          actions: [
+            TextButton(
+              onPressed: () {},
+              child: Text(
+                'キャンセル',
+                style: TextStyle(color: colors.textSecondary),
+              ),
+            ),
+            TextButton(
+              onPressed: () {},
+              child: Text(
+                'ログアウト',
+                style: TextStyle(
+                  color: colors.error,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 未送信の記録があるとき: 本文で、ログアウトすると送られないことを件数つきで伝える
+@Preview(name: 'LogoutDialog - 未送信あり')
+Widget previewLogoutDialogUnsent() {
+  return MaterialApp(
+    theme: AppTheme.lightTheme,
+    home: const _PreviewLogoutDialog(unsentCount: 3),
+  );
+}
+
+@Preview(name: 'LogoutDialog - 未送信あり（ダーク）')
+Widget previewLogoutDialogUnsentDark() {
+  return MaterialApp(
+    theme: AppTheme.darkTheme,
+    home: const _PreviewLogoutDialog(unsentCount: 3),
+  );
+}
+
+/// 文字拡大 2.0: 本文は縮めずに折り返す
+@Preview(name: 'LogoutDialog - 未送信あり（文字 2.0）')
+Widget previewLogoutDialogUnsentLargeText() {
+  return MaterialApp(
+    theme: AppTheme.lightTheme,
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: const TextScaler.linear(2.0),
+      ),
+      child: child!,
+    ),
+    home: const _PreviewLogoutDialog(unsentCount: 3),
   );
 }

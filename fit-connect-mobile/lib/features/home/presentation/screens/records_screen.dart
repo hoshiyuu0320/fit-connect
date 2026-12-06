@@ -9,6 +9,7 @@ import 'package:fit_connect_mobile/features/client_notes/presentation/screens/cl
 import 'package:fit_connect_mobile/features/exercise_records/presentation/screens/exercise_record_screen.dart';
 import 'package:fit_connect_mobile/features/health/providers/health_sync_provider.dart';
 import 'package:fit_connect_mobile/features/meal_records/presentation/screens/meal_record_screen.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
 import 'package:fit_connect_mobile/features/records_overview/presentation/screens/records_overview_screen.dart';
 import 'package:fit_connect_mobile/features/sleep_records/presentation/screens/sleep_record_screen.dart';
 import 'package:fit_connect_mobile/features/sleep_records/providers/sleep_records_provider.dart';
@@ -21,13 +22,24 @@ import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
 /// 各サブタブの本文（[TabBarView] のページ）は、それぞれが自前でスクロールし、
 /// 左右の余白も自分で持つ（`AppSpacing.pageHorizontalOf`）。枠は見出しとサブタブにだけ余白を付ける。
 ///
-/// 各サブタブが「まだ記録がありません」のときは、[onNavigateToMessages] があれば
-/// 「メッセージから記録する」の入口を出す（メッセージタブへ移る。null なら文言だけ）。
+/// 記録が無いときの入口: サマリのタブは、[onNavigateToMessages] があれば「メッセージから記録する」
+/// （メッセージタブへ移る。null なら文言だけ）。体重・食事・運動のタブは、それぞれの「記録する」
+/// （記録のシートを開く）。
+///
+/// 組んだあとに親が [initialTabIndex] で別のサブタブを求めると、そこへ移る（通知から記録のシートを
+/// 開くときなど）。
 class RecordsScreen extends ConsumerStatefulWidget {
+  /// 開くサブタブの位置（0 サマリ・1 体重・2 食事・3 運動・4 睡眠・5 ノート。範囲の外は端に寄せる）。
+  ///
+  /// 組んだあとは、今のサブタブ（最後に [onTabChanged] で知らせた位置）と違う位置を渡すと、そこへ移る。
+  /// 前に渡した値とは比べないので、親は [onTabChanged] で受け取った位置を持っておき、
+  /// 再ビルドではその位置を渡すこと（前に渡した位置のままだと、スワイプで移ったあとの再ビルドで戻る）
   final int initialTabIndex;
+
+  /// サブタブの切り替えが確定したとき（タップのアニメーションの完了・スワイプの終了）の位置
   final ValueChanged<int>? onTabChanged;
 
-  /// メッセージタブへ移る（空の状態の「メッセージから記録する」から呼ばれる）
+  /// メッセージタブへ移る（サマリのタブが空のときの「メッセージから記録する」から呼ばれる）
   final VoidCallback? onNavigateToMessages;
 
   const RecordsScreen({
@@ -53,11 +65,14 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen>
   /// 最後に [RecordsScreen.onTabChanged] へ通知した位置
   late int _notifiedIndex;
 
+  /// サブタブの位置を範囲の中に寄せる
+  static int _clampTabIndex(int index) =>
+      index.clamp(0, recordsTabLabels.length - 1).toInt();
+
   @override
   void initState() {
     super.initState();
-    final initial =
-        widget.initialTabIndex.clamp(0, recordsTabLabels.length - 1).toInt();
+    final initial = _clampTabIndex(widget.initialTabIndex);
     _tabController = TabController(
       length: recordsTabLabels.length,
       vsync: this,
@@ -72,9 +87,13 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen>
   @override
   void didUpdateWidget(RecordsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialTabIndex != widget.initialTabIndex) {
-      _tabController.animateTo(widget.initialTabIndex);
-    }
+    // 親が求める位置が、今のサブタブ（最後に知らせた位置）と違えば移る。
+    // 前の widget の値とは比べない: MainScreen は onTabChanged の位置を再ビルドせずに持つので、
+    // 前の値は古いままのことがある（通知から「体重」を開き、「食事」へスワイプしたあとに、また通知から
+    // 「体重」を求められても、前の値も 1 のまま）。
+    // 切り替えのアニメーションの途中は、親も前の位置のままなので、ここでは戻さない
+    final requested = _clampTabIndex(widget.initialTabIndex);
+    if (requested != _notifiedIndex) _tabController.animateTo(requested);
   }
 
   @override
@@ -158,15 +177,9 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen>
                   RecordsOverviewScreen(
                     onOpenMessages: widget.onNavigateToMessages,
                   ),
-                  WeightRecordScreen(
-                    onOpenMessages: widget.onNavigateToMessages,
-                  ),
-                  MealRecordScreen(
-                    onOpenMessages: widget.onNavigateToMessages,
-                  ),
-                  ExerciseRecordScreen(
-                    onOpenMessages: widget.onNavigateToMessages,
-                  ),
+                  const WeightRecordScreen(),
+                  const MealRecordScreen(),
+                  const ExerciseRecordScreen(),
                   // 睡眠は連携と目覚めの記録が入口（メッセージからは記録できない）
                   SleepRecordScreen(onRefresh: _onSyncSleep),
                   const ClientNotesScreen(),
@@ -192,6 +205,13 @@ const List<String> recordsTabLabels = [
 
 /// 睡眠サブタブの index
 const int recordsSleepTabIndex = 4;
+
+/// 記録の種類（体重・食事・運動）のサブタブの index
+int recordsTabIndexOf(RecordKind kind) => switch (kind) {
+      RecordKind.weight => 1,
+      RecordKind.meal => 2,
+      RecordKind.exercise => 3,
+    };
 
 /// 記録タブの見出し行とサブタブ。
 ///

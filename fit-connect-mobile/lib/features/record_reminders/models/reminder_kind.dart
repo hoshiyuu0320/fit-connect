@@ -1,3 +1,5 @@
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
+
 /// 記録のリマインダーの項目（設計 §3・§5）。
 ///
 /// 並びは固定。`index` は通知 ID（`7000 + 日 * 10 + index`）にも使うので、
@@ -8,7 +10,7 @@ enum ReminderKind {
     label: '体重',
     defaultHour: 7,
     defaultMinute: 30,
-    messageDraft: '#体重 ',
+    recordSheetKind: RecordKind.weight,
     notificationTitle: '体重の記録',
     notificationBody: '今日の体重を記録しましょう',
   ),
@@ -17,7 +19,8 @@ enum ReminderKind {
     label: '朝食',
     defaultHour: 9,
     defaultMinute: 0,
-    messageDraft: '#食事:朝食 ',
+    recordSheetKind: RecordKind.meal,
+    mealType: 'breakfast',
     notificationTitle: '朝食の記録',
     notificationBody: '朝食を記録しましょう',
   ),
@@ -26,7 +29,8 @@ enum ReminderKind {
     label: '昼食',
     defaultHour: 13,
     defaultMinute: 0,
-    messageDraft: '#食事:昼食 ',
+    recordSheetKind: RecordKind.meal,
+    mealType: 'lunch',
     notificationTitle: '昼食の記録',
     notificationBody: '昼食を記録しましょう',
   ),
@@ -35,7 +39,8 @@ enum ReminderKind {
     label: '夕食',
     defaultHour: 20,
     defaultMinute: 0,
-    messageDraft: '#食事:夕食 ',
+    recordSheetKind: RecordKind.meal,
+    mealType: 'dinner',
     notificationTitle: '夕食の記録',
     notificationBody: '夕食を記録しましょう',
   ),
@@ -55,7 +60,8 @@ enum ReminderKind {
     this.caption,
     required this.defaultHour,
     required this.defaultMinute,
-    this.messageDraft,
+    this.recordSheetKind,
+    this.mealType,
     required this.notificationTitle,
     required this.notificationBody,
   });
@@ -74,9 +80,12 @@ enum ReminderKind {
   final int defaultHour;
   final int defaultMinute;
 
-  /// 通知を押したときにメッセージの入力欄へ入れるタグ（末尾の空白込み）。
+  /// 通知を押したときに開く記録のシートの種類（記録タブの体重・食事。設計 D7）。
   /// 運動はプラン画面を開くので null
-  final String? messageDraft;
+  final RecordKind? recordSheetKind;
+
+  /// 食事の記録のシートの区分の初期値（meal_records.meal_type）。朝食・昼食・夕食だけ。ほかは null
+  final String? mealType;
 
   /// 通知のタイトル
   final String notificationTitle;

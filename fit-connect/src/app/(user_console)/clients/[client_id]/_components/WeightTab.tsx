@@ -5,7 +5,7 @@ import { format } from 'date-fns'
 import { WeightChart } from '@/components/clients/WeightChart'
 import { ImageModal } from '@/components/message/ImageModal'
 import { StorageImg } from '@/components/common/StorageImg'
-import { latestWeightRecord, recentWeightRecordsWithChange } from '@/lib/weight/weightRecordSelectors'
+import { latestWeightRecord, recentWeightRecordsWithChange, weightRecordComment } from '@/lib/weight/weightRecordSelectors'
 import type { WeightRecord, MealRecord, ExerciseRecord } from '@/types/client'
 import {
   type BmrFormula,
@@ -328,9 +328,7 @@ export function WeightTab({
         <h3 className="text-sm font-semibold text-[#0F172A] mb-3">最近の記録</h3>
         <div className="space-y-0">
           {recentRecords.map(({ record, change }) => {
-            const comment = record.notes
-              ?.replace(/^[\d.]+\s*(?:kg)?\s*/i, '')
-              .trim() || null
+            const comment = weightRecordComment(record)
             const hasImage = record.image_urls && record.image_urls.length > 0
 
             return (

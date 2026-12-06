@@ -4,12 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import 'package:fit_connect_mobile/core/theme/app_colors.dart';
+import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
 import 'package:fit_connect_mobile/features/home/presentation/screens/records_screen.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/weight_record_sheet.dart';
+import 'package:fit_connect_mobile/features/quick_record/providers/record_write_service.dart';
 import 'package:fit_connect_mobile/features/records_overview/models/daily_nutrition_stat.dart';
 import 'package:fit_connect_mobile/features/records_overview/presentation/screens/records_overview_screen.dart';
 import 'package:fit_connect_mobile/features/weight_records/presentation/screens/weight_record_screen.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
 
+import '../quick_record/fakes.dart';
 import '../records_overview/records_test_fixtures.dart';
 
 const _tabLabels = ['サマリ', '体重', '食事', '運動', '睡眠', 'ノート'];
@@ -324,6 +328,80 @@ void main() {
       expect(tester.widget<FcSubTabs<int>>(find.byType(FcSubTabs<int>)).selected, 1);
     });
 
+    /// MainScreen と同じ親: 知らされた位置は再ビルドせずに持ち、別のサブタブを求めるときだけ作り直す
+    Widget parentLikeMainScreen({
+      required int Function() tab,
+      required ValueChanged<int> onTabChanged,
+      required ValueChanged<StateSetter> onSetState,
+    }) {
+      return StatefulBuilder(
+        builder: (context, setState) {
+          onSetState(setState);
+          return RecordsScreen(
+            initialTabIndex: tab(),
+            onTabChanged: onTabChanged,
+          );
+        },
+      );
+    }
+
+    testWidgets('サブタブを替えたあとに、前に渡したのと同じ位置を求められても、そこへ移る（通知から開くなど）', (tester) async {
+      var tab = 1;
+      late StateSetter setParentState;
+      await pumpRecordsPage(
+        tester,
+        parentLikeMainScreen(
+          tab: () => tab,
+          onTabChanged: (index) => tab = index,
+          onSetState: (setState) => setParentState = setState,
+        ),
+        overrides: overrides(),
+      );
+      expect(find.byType(WeightRecordScreen), findsOneWidget);
+
+      await tester.tap(_subTab('サマリ'));
+      await tester.pumpAndSettle();
+      expect(tab, 0);
+      expect(find.byType(RecordsOverviewScreen), findsOneWidget);
+
+      // 前に渡したのと同じ 1 を、もう一度求める
+      setParentState(() => tab = 1);
+      await tester.pumpAndSettle();
+      expect(find.byType(WeightRecordScreen), findsOneWidget);
+      expect(find.byType(RecordsOverviewScreen), findsNothing);
+      expect(tester.widget<FcSubTabs<int>>(find.byType(FcSubTabs<int>)).selected, 1);
+      expect(tab, 1);
+    });
+
+    testWidgets('切り替えのアニメーションの途中に親が作り直されても、前の位置へ戻さない', (tester) async {
+      var tab = 0;
+      final changed = <int>[];
+      late StateSetter setParentState;
+      await pumpRecordsPage(
+        tester,
+        parentLikeMainScreen(
+          tab: () => tab,
+          onTabChanged: (index) {
+            tab = index;
+            changed.add(index);
+          },
+          onSetState: (setState) => setParentState = setState,
+        ),
+        overrides: overrides(),
+      );
+
+      await tester.tap(_subTab('体重'));
+      await tester.pump(const Duration(milliseconds: 50));
+      // まだ知らされていない（親は前の位置 0 のまま）ときに、ほかの理由で作り直される
+      expect(changed, isEmpty);
+      setParentState(() {});
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WeightRecordScreen), findsOneWidget);
+      expect(tester.widget<FcSubTabs<int>>(find.byType(FcSubTabs<int>)).selected, 1);
+      expect(changed, [1]);
+    });
+
     testWidgets('見出しとサブタブは固定で、本文だけがスクロールする', (tester) async {
       await pumpRecordsPage(
         tester,
@@ -347,7 +425,7 @@ void main() {
             goal: sampleGoal(),
           );
 
-      for (final (index, name) in [(0, 'サマリ'), (1, '体重')]) {
+      for (final (index, name) in [(0, 'サマリ')]) {
         testWidgets('$nameが空のとき、入口を押すとメッセージタブへ移る', (tester) async {
           var opened = 0;
           await pumpRecordsPage(
@@ -377,14 +455,41 @@ void main() {
         });
       }
 
+      testWidgets('体重が空のときは「記録する」で記録のシートが開く（メッセージタブへは移らない）', (tester) async {
+        var opened = 0;
+        await pumpRecordsPage(
+          tester,
+          RecordsScreen(
+            initialTabIndex: 1,
+            onNavigateToMessages: () => opened++,
+          ),
+          overrides: [
+            ...emptyOverrides(),
+            recordWriteServiceProvider
+                .overrideWithValue(FakeRecordWriteService()),
+            currentTrainerIdProvider.overrideWithValue('trainer-1'),
+          ],
+        );
+
+        expect(find.text('まだ記録がありません'), findsOneWidget);
+        expect(find.text('メッセージから記録する'), findsNothing);
+        await tester.tap(find.text('記録する'));
+        await tester.pumpAndSettle();
+        expect(find.byType(WeightRecordSheet), findsOneWidget);
+        expect(opened, 0);
+      });
+
       testWidgets('サブタブで切り替えても、同じコールバックが渡る', (tester) async {
         var opened = 0;
         await pumpRecordsPage(
           tester,
-          RecordsScreen(onNavigateToMessages: () => opened++),
+          RecordsScreen(
+            initialTabIndex: 1,
+            onNavigateToMessages: () => opened++,
+          ),
           overrides: emptyOverrides(),
         );
-        await tester.tap(_subTab('体重'));
+        await tester.tap(_subTab('サマリ'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('メッセージから記録する'));
         await tester.pump();

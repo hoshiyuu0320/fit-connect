@@ -29,9 +29,10 @@ final recordReminderSettingsStorageProvider =
 typedef RecordReminderSettingsStorageRef
     = ProviderRef<RecordReminderSettingsStorage>;
 String _$recordReminderSyncHash() =>
-    r'fbd816596196d4950c3c4e92c58878ebaa074c77';
+    r'a384b23b66dc11b02a0d0fa0ce1686b035815477';
 
-/// 記録のリマインダーの予約し直し（アプリで1つ。送ったタグからの推定と読めた結果をメモリに持つ）
+/// 記録のリマインダーの予約し直し（アプリで1つ。送ったタグからの推定と読めた結果をメモリに持つ）。
+/// 送信待ちの記録は、予約し直すたびに送信キューから読む（作るときにはキューに触れない）
 ///
 /// Copied from [recordReminderSync].
 @ProviderFor(recordReminderSync)

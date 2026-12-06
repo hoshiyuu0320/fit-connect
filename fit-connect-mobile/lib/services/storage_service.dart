@@ -4,6 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:fit_connect_mobile/services/supabase_service.dart';
 import 'package:fit_connect_mobile/shared/storage/storage_buckets.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show StorageException, SupabaseStorageClient;
 import 'package:uuid/uuid.dart';
 
 /// 画像のアップロードとストレージ管理を行うサービス
@@ -105,6 +107,67 @@ class StorageService {
     if (files.isEmpty) return const [];
     return Future.wait(files.map((file) => uploadImage(file, userId)));
   }
+
+  /// 写真 [file] を、message-photos のバケットの決めたパス [path]（バケット相対。`{userId}/{photoId}.jpg`）へ上げる。
+  ///
+  /// オフラインの送信キュー（フェーズ10.4）が使う。パスはキューに入れるときに決まり、送り直しても変わらない。
+  /// 上書きはしない（upsert しない）。同じパスにもうある（前の試行が上がっていた）ときは成功として返す
+  /// （[isDuplicateUploadError]）ので、送り直しても写真は増えない。
+  /// ほかの失敗はそのまま投げる（握りつぶさない。送る係が、もう一度か送れなかったかに分ける）。
+  /// [messageImageUploadTimeout] を過ぎても終わらないときは `TimeoutException`
+  static Future<void> uploadImageToPath(File file, String path) =>
+      uploadImageToPathWith(SupabaseService.client.storage, file, path);
+
+  /// [uploadImageToPath] の中身。ストレージのクライアント [storage] と待つ上限 [timeout] を、テストで差し替えるためのもの
+  @visibleForTesting
+  static Future<void> uploadImageToPathWith(
+    SupabaseStorageClient storage,
+    File file,
+    String path, {
+    Duration timeout = messageImageUploadTimeout,
+  }) async {
+    try {
+      await storage.from(bucketName).upload(path, file).timeout(timeout);
+      debugPrint('[StorageService] Uploaded to path: $path');
+    } catch (e) {
+      if (isDuplicateUploadError(e)) {
+        debugPrint('[StorageService] Already uploaded (duplicate): $path');
+        return;
+      }
+      debugPrint('[StorageService] uploadImageToPath error: $e');
+      rethrow;
+    }
+  }
+
+  /// ストレージへのアップロードの失敗 [error] が、同じパスにもうある（重複）ためか。
+  ///
+  /// 根拠（pubspec.lock の storage_client 2.4.1〈supabase 2.10.2・supabase_flutter 2.12.0〉のソースと、
+  /// ローカルの storage-api v1.79.36 で確かめた）:
+  /// - Storage API は、upsert しないアップロードで同じパスにもうあると、重複（code KeyAlreadyExists。
+  ///   httpStatusCode 409・error 'Duplicate'・message 'The resource already exists'）にする。
+  ///   HTTP の状態は 400 にまとめ（500 のほかは 400）、本当の状態は本文の statusCode に文字列（'409'）で入れる
+  /// - storage_client の `Fetch._handleError` は、JSON の本文を `StorageException.fromJson(本文, 'HTTP の状態')` にする。
+  ///   statusCode は本文の statusCode が優先（無ければ HTTP の状態）、error・message は本文のまま。つまり
+  ///   `StorageException(message: 'The resource already exists', statusCode: '409', error: 'Duplicate')`
+  /// - 版で値が違うことがある（本文に statusCode が無ければ HTTP の '400'。error を持たない版なら error は code の名前）。
+  ///   そこで、error が重複の名前か、statusCode が '409' で message が already exists を含むか、のどちらかで重複とみる
+  /// - statusCode の '409' だけでは重複とみない。重複でない 409 もある（ResourceReferenced・NotSupported など）。
+  ///   上がっていない写真を上がったとみると、写真の無い記録ができる
+  static bool isDuplicateUploadError(Object error) {
+    if (error is! StorageException) return false;
+    final name = error.error?.toLowerCase();
+    if (name != null && _duplicateErrorNames.contains(name)) return true;
+    return error.statusCode == '409' &&
+        error.message.toLowerCase().contains('already exists');
+  }
+
+  /// 重複を示す [StorageException.error]（小文字で比べる）。
+  /// 'Duplicate' は今の Storage API の値、ほかの 2 つは重複の code の名前
+  static const _duplicateErrorNames = {
+    'duplicate',
+    'keyalreadyexists',
+    'resourcealreadyexists',
+  };
 
   /// AI 推定で利用する画像を Supabase Storage にアップロード（プレフィックス分離）
   /// パス形式: `${userId}/ai/${uuid}.jpg`

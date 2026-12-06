@@ -20,6 +20,9 @@ import 'package:fit_connect_mobile/shared/widgets/storage_image.dart';
 /// AI の断定にせず、「推定」「目安」と明記する。
 ///
 /// カードの殻（[FormCard]）は呼び出し側（`MealTagForm`）が付ける。
+/// 主ボタンの文言（[sendLabel]・[sendingLabel]）と「送信される内容」（[composedText]）は呼び出し側で変えられる。
+/// 既定はチャットの記録フォームの見た目（「この内容で送信」「送信しています…」）。
+/// 記録タブの記録のシートは、主ボタンをシートの枠の下に出すので、ここの主ボタンは出さない（[showSendButton]）
 class MealEstimationConfirmView extends StatefulWidget {
   final MealEstimationResult estimation;
   final EstimationTotals totals;
@@ -27,6 +30,12 @@ class MealEstimationConfirmView extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onSend;
   final bool isSending;
+
+  /// 主ボタンの文言（既定「この内容で送信」。記録タブの記録のシートは「この内容で記録する」など）
+  final String sendLabel;
+
+  /// [isSending] の間の主ボタンの文言（既定「送信しています…」）
+  final String sendingLabel;
 
   /// 推定に使った画像の Storage 値（message-photos のバケット相対パス。
   /// confirm phase では読み取り専用）。空リストならサムネイル領域を描画しない。
@@ -39,8 +48,14 @@ class MealEstimationConfirmView extends StatefulWidget {
   /// 非ブロッキング: 表示されても送信は可能。
   final String? warning;
 
-  /// 送信されるメッセージの本文（`#食事:昼食 鶏むね肉のグリル定食`）。null なら出さない
+  /// 送信されるメッセージの本文（`#食事:昼食 鶏むね肉のグリル定食`）。「送信される内容」の見出しの下に出す。
+  /// null なら見出しごと出さない（記録タブの記録のシートは渡さない）
   final String? composedText;
+
+  /// 下に主ボタン（[sendLabel]。押すと [onSend]）を出すか（既定 true。チャットの記録フォーム）。
+  /// false なら出さない（記録タブの記録のシートは、枠の主ボタン「この内容で記録する」などを使う）。
+  /// 「戻る」は [isSending] の間だけ押せない（どちらでも同じ）
+  final bool showSendButton;
 
   const MealEstimationConfirmView({
     super.key,
@@ -50,10 +65,13 @@ class MealEstimationConfirmView extends StatefulWidget {
     required this.onBack,
     required this.onSend,
     this.isSending = false,
+    this.sendLabel = 'この内容で送信',
+    this.sendingLabel = '送信しています…',
     this.imageValues = const [],
     this.appName,
     this.warning,
     this.composedText,
+    this.showSendButton = true,
   });
 
   @override
@@ -224,13 +242,15 @@ class _MealEstimationConfirmViewState extends State<MealEstimationConfirmView> {
         ],
 
         // 送信（送信中は二重送信を防ぎ、文言でも伝える）
-        const SizedBox(height: 14),
-        FcButton.block(
-          label: 'この内容で送信',
-          loading: widget.isSending,
-          loadingLabel: '送信しています…',
-          onPressed: widget.onSend,
-        ),
+        if (widget.showSendButton) ...[
+          const SizedBox(height: 14),
+          FcButton.block(
+            label: widget.sendLabel,
+            loading: widget.isSending,
+            loadingLabel: widget.sendingLabel,
+            onPressed: widget.onSend,
+          ),
+        ],
       ],
     );
   }
@@ -372,6 +392,9 @@ Widget _previewApp({
   String? composedText,
   List<String> imageValues = const [],
   bool isSending = false,
+  String sendLabel = 'この内容で送信',
+  String sendingLabel = '送信しています…',
+  bool showSendButton = true,
   double textScale = 1.0,
 }) {
   return MaterialApp(
@@ -398,6 +421,9 @@ Widget _previewApp({
                 appName: estimation.appName,
                 warning: estimation.warning,
                 isSending: isSending,
+                sendLabel: sendLabel,
+                sendingLabel: sendingLabel,
+                showSendButton: showSendButton,
                 onTotalsChanged: (_) {},
                 onBack: () {},
                 onSend: () {},
@@ -462,4 +488,36 @@ Widget previewMealEstimationConfirmViewSending() => _previewApp(
       estimation: _previewEstimation,
       composedText: '#食事:昼食 鶏むね肉のグリル定食',
       isSending: true,
+    );
+
+@Preview(name: 'MealEstimationConfirmView - 記録のシート（記録する・送信される内容なし）')
+Widget previewMealEstimationConfirmViewRecordSheet() => _previewApp(
+      brightness: Brightness.light,
+      estimation: _previewEstimation,
+      sendLabel: 'この内容で記録する',
+      sendingLabel: '記録しています…',
+    );
+
+@Preview(name: 'MealEstimationConfirmView - 記録のシート・記録しています（ダーク）')
+Widget previewMealEstimationConfirmViewRecordSheetSavingDark() => _previewApp(
+      brightness: Brightness.dark,
+      estimation: _previewEstimation,
+      isSending: true,
+      sendLabel: 'この内容で記録する',
+      sendingLabel: '記録しています…',
+    );
+
+@Preview(name: 'MealEstimationConfirmView - 記録のシート（主ボタンは枠の下）')
+Widget previewMealEstimationConfirmViewInSheet() => _previewApp(
+      brightness: Brightness.light,
+      estimation: _previewEstimation,
+      showSendButton: false,
+    );
+
+@Preview(name: 'MealEstimationConfirmView - 記録のシート・記録しています（主ボタンは枠の下・ダーク）')
+Widget previewMealEstimationConfirmViewInSheetSavingDark() => _previewApp(
+      brightness: Brightness.dark,
+      estimation: _previewEstimation,
+      isSending: true,
+      showSendButton: false,
     );

@@ -3,10 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import 'package:fit_connect_mobile/core/theme/app_colors.dart';
+import 'package:fit_connect_mobile/core/theme/app_theme.dart';
 import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/completed_workout_card.dart';
 import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_kind.dart';
 import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_record_card.dart';
 import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_week_calendar.dart';
+import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/record_date_format.dart';
+import 'package:fit_connect_mobile/features/outbox/presentation/outbox_display.dart';
+import 'package:fit_connect_mobile/features/outbox/presentation/widgets/outbox_row_status_label.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
 
 import '../../../meal_records/presentation/widgets/meal_summary_card_test.dart'
@@ -193,6 +197,340 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('onTap を渡すと押せる: 日時の右に矢印、読み上げは「…。編集する」のボタン。押すと呼ばれる',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      var tapped = 0;
+      final record = testExercise(
+        '1',
+        'strength_training',
+        DateTime(2026, 9, 11, 21, 0),
+        memo: 'スクワット 3セット',
+        calories: 200,
+        source: 'manual',
+      );
+      await pumpCard(
+        tester,
+        ExerciseRecordCard(record: record, onTap: () => tapped++),
+      );
+
+      final chevron = find.byIcon(LucideIcons.chevronRight);
+      expect(chevron, findsOneWidget);
+      expect(
+        tester.getRect(chevron).left,
+        greaterThan(tester.getRect(find.text('9月11日（金）21:00')).right),
+      );
+      // 直接記録には「メッセージから」を付けない
+      expect(find.text('消費 200 kcal'), findsOneWidget);
+
+      const label = '筋トレ、9月11日（金）21:00、スクワット 3セット、消費 200 kcal。編集する';
+      expect(exerciseRecordEditLabel(record), label);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(label)),
+        isSemantics(label: label, isButton: true, hasTapAction: true),
+      );
+
+      await tester.tap(find.byType(ExerciseRecordCard));
+      await tester.pump();
+      expect(tapped, 1);
+      handle.dispose();
+    });
+
+    testWidgets('onTap が無ければ押せない: 矢印も「編集する」も無く、日時は右上の補足のまま', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpCard(
+        tester,
+        ExerciseRecordCard(
+          record: testExercise(
+            '1',
+            'running',
+            DateTime(2026, 9, 12, 18, 20),
+            duration: 30,
+          ),
+        ),
+      );
+
+      expect(find.byIcon(LucideIcons.chevronRight), findsNothing);
+      expect(find.byType(FcPressable), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('編集する')), findsNothing);
+      expect(find.text('9月12日（土）18:20'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('押せるカードは文字 2.0 でも日時と矢印があふれない', (tester) async {
+      await pumpCard(
+        tester,
+        ExerciseRecordCard(
+          record: testExercise(
+            '1',
+            'yoga',
+            DateTime(2026, 12, 31, 23, 59),
+            duration: 45,
+            memo: '朝のストレッチを中心に',
+            source: 'manual',
+          ),
+          onTap: () {},
+        ),
+        textScale: 2.0,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(LucideIcons.chevronRight), findsOneWidget);
+    });
+  });
+
+  group('ExerciseRecordCard（送信キューのラベル。フェーズ10.4）', () {
+    final at = DateTime(2026, 12, 5, 19, 30);
+    // 直接記録の筋トレ（題名はメモ、補足は「消費 200 kcal」）
+    final record = testExercise(
+      '1',
+      'strength_training',
+      at,
+      memo: 'スクワット 3セット',
+      calories: 200,
+      source: 'manual',
+    );
+    final spoken = '筋トレ、${recordDateTimeLabel(at)}、スクワット 3セット、消費 200 kcal';
+
+    Finder statusOf(OutboxRowLabel label) => find.byWidgetPredicate(
+          (w) => w is OutboxRowStatusLabel && w.label == label,
+        );
+
+    /// [size] の画面で 1 枚だけ置く（左右 16 の余白）
+    Future<void> pumpAt(
+      WidgetTester tester,
+      Widget card, {
+      Size size = const Size(390, 844),
+      double textScale = 1.0,
+      Brightness brightness = Brightness.light,
+    }) async {
+      tester.view.physicalSize = size * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode:
+              brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+          builder: (context, c) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: c!,
+          ),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: card,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    test('読み上げの文: ラベルが無い・送信待ち・変更を送信待ちは「…。編集する」、送れなかったは「…。送れませんでした」', () {
+      expect(exerciseRecordEditLabel(record), '$spoken。編集する');
+      expect(
+        exerciseRecordEditLabel(record, label: OutboxRowLabel.pending),
+        '$spoken。送信待ち。編集する',
+      );
+      expect(
+        exerciseRecordEditLabel(record, label: OutboxRowLabel.pendingUpdate),
+        '$spoken。変更を送信待ち。編集する',
+      );
+      expect(
+        exerciseRecordEditLabel(record, label: OutboxRowLabel.failed),
+        '$spoken。送れませんでした',
+      );
+      // 削除を送信待ちは押せない（「編集する」を付けない）
+      expect(
+        exerciseRecordEditLabel(record, label: OutboxRowLabel.pendingDelete),
+        '$spoken。削除を送信待ち',
+      );
+      expect(
+        exerciseRecordStatusLabel(record, OutboxRowLabel.pendingDelete),
+        '$spoken。削除を送信待ち',
+      );
+    });
+
+    testWidgets('ラベルは補足の行の先頭に、文字とアイコンで出す（補足「消費 200 kcal」と同じ行）', (tester) async {
+      await pumpAt(
+        tester,
+        ExerciseRecordCard(
+          record: record,
+          label: OutboxRowLabel.pendingUpdate,
+          onTap: () {},
+        ),
+      );
+
+      final status = statusOf(OutboxRowLabel.pendingUpdate);
+      expect(status, findsOneWidget);
+      expect(
+        find.descendant(of: status, matching: find.textContaining('変更を送信待ち')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: status, matching: find.byIcon(LucideIcons.clock)),
+        findsOneWidget,
+      );
+      final meta = tester.getRect(find.text('消費 200 kcal'));
+      final label = tester.getRect(status);
+      expect(label.right, lessThan(meta.left));
+      expect((label.center.dy - meta.center.dy).abs(), lessThan(4));
+      // 題名より下（補足の行）
+      expect(label.top,
+          greaterThan(tester.getRect(find.text('スクワット 3セット')).bottom));
+    });
+
+    testWidgets('補足が無い記録でも、ラベルだけの補足の行を出す', (tester) async {
+      // 直接記録で消費カロリーが無い（補足が無い）
+      final plain =
+          testExercise('2', 'running', at, duration: 30, source: 'manual');
+      expect(exerciseRecordMeta(plain), isNull);
+      await pumpAt(
+        tester,
+        ExerciseRecordCard(
+          record: plain,
+          label: OutboxRowLabel.pending,
+          onTap: () {},
+        ),
+      );
+      final status = statusOf(OutboxRowLabel.pending);
+      expect(status, findsOneWidget);
+      expect(tester.getRect(status).top,
+          greaterThan(tester.getRect(find.text('ランニング · 30分')).bottom));
+    });
+
+    testWidgets('送れませんでしたは alertCircle のアイコンと文字。押せる（読み上げは「…。送れませんでした」のボタン）',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      var tapped = 0;
+      await pumpAt(
+        tester,
+        ExerciseRecordCard(
+          record: record,
+          label: OutboxRowLabel.failed,
+          onTap: () => tapped++,
+        ),
+      );
+
+      final status = statusOf(OutboxRowLabel.failed);
+      expect(
+        find.descendant(
+            of: status, matching: find.byIcon(LucideIcons.alertCircle)),
+        findsOneWidget,
+      );
+      expect(find.byIcon(LucideIcons.chevronRight), findsOneWidget);
+      final label = '$spoken。送れませんでした';
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(label)),
+        isSemantics(label: label, isButton: true, hasTapAction: true),
+      );
+      expect(find.bySemanticsLabel(RegExp('編集する')), findsNothing);
+
+      await tester.tap(find.byType(ExerciseRecordCard));
+      await tester.pump();
+      expect(tapped, 1);
+      handle.dispose();
+    });
+
+    testWidgets('送信待ち・変更を送信待ちで押せるときは「…。{ラベル}。編集する」のボタン', (tester) async {
+      final handle = tester.ensureSemantics();
+      for (final label in [
+        OutboxRowLabel.pending,
+        OutboxRowLabel.pendingUpdate,
+      ]) {
+        await pumpAt(
+          tester,
+          ExerciseRecordCard(record: record, label: label, onTap: () {}),
+        );
+        final text = '$spoken。${label.text}。編集する';
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(text)),
+          isSemantics(label: text, isButton: true, hasTapAction: true),
+          reason: label.name,
+        );
+      }
+      handle.dispose();
+    });
+
+    testWidgets(
+        '削除を送信待ち（押せない）: 矢印・押せる部品が無く、読み上げは「…。削除を送信待ち」を 1 つにまとめる（ボタンにしない）',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpAt(
+        tester,
+        ExerciseRecordCard(record: record, label: OutboxRowLabel.pendingDelete),
+      );
+
+      expect(statusOf(OutboxRowLabel.pendingDelete), findsOneWidget);
+      expect(find.byIcon(LucideIcons.chevronRight), findsNothing);
+      expect(find.byType(FcPressable), findsNothing);
+      // 日時は右上の補足のまま
+      expect(find.text(recordDateTimeLabel(at)), findsOneWidget);
+      final label = '$spoken。削除を送信待ち';
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(label)),
+        isSemantics(label: label, isButton: false, hasTapAction: false),
+      );
+      expect(find.bySemanticsLabel(RegExp('編集する')), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('ラベルが無ければ今のまま（ラベルを出さない）', (tester) async {
+      await pumpAt(tester, ExerciseRecordCard(record: record, onTap: () {}));
+      expect(find.byType(OutboxRowStatusLabel), findsNothing);
+      expect(find.text('消費 200 kcal'), findsOneWidget);
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets(
+          '幅 320・文字 2.0（${brightness.name}）: ラベルと補足は切らずに折り返し、はみ出さない。押せる大きさは 44 以上',
+          (tester) async {
+        for (final label in OutboxRowLabel.values) {
+          await pumpAt(
+            tester,
+            ExerciseRecordCard(
+              record: testExercise(
+                '3',
+                'yoga',
+                DateTime(2026, 12, 31, 23, 59),
+                duration: 45,
+                calories: 1200,
+                memo: '朝のストレッチを中心に、肩まわりと股関節をゆっくりほぐしました',
+                source: 'manual',
+              ),
+              label: label,
+              onTap: label == OutboxRowLabel.pendingDelete ? null : () {},
+            ),
+            size: const Size(320, 1400),
+            textScale: 2.0,
+            brightness: brightness,
+          );
+          expect(tester.takeException(), isNull, reason: label.name);
+          final text = tester.widget<Text>(
+            find.descendant(
+              of: find.byType(OutboxRowStatusLabel),
+              matching: find.byType(Text),
+            ),
+          );
+          expect(text.maxLines, isNull, reason: label.name);
+          expect(text.overflow, isNot(TextOverflow.ellipsis),
+              reason: label.name);
+          final card = tester.getRect(find.byType(ExerciseRecordCard));
+          expect(card.right, lessThanOrEqualTo(320 - 16), reason: label.name);
+          if (label != OutboxRowLabel.pendingDelete) {
+            expect(
+              tester.getSize(find.byType(FcPressable)).height,
+              greaterThanOrEqualTo(44),
+              reason: label.name,
+            );
+          }
+        }
+      });
+    }
   });
 
   group('CompletedWorkoutCard（プランの完了）', () {

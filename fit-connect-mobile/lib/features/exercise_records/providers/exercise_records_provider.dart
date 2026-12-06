@@ -34,68 +34,6 @@ class ExerciseRecords extends _$ExerciseRecords {
       endDate: endDate,
     );
   }
-
-  /// 運動記録を追加
-  Future<void> addRecord({
-    required String exerciseType,
-    String? memo,
-    List<String>? images,
-    int? duration,
-    double? distance,
-    double? calories,
-    DateTime? recordedAt,
-  }) async {
-    final clientId = ref.read(currentClientIdProvider);
-    if (clientId == null) throw Exception('Client not found');
-
-    final repository = ref.read(exerciseRepositoryProvider);
-    await repository.createExerciseRecord(
-      clientId: clientId,
-      exerciseType: exerciseType,
-      memo: memo,
-      images: images,
-      duration: duration,
-      distance: distance,
-      calories: calories,
-      recordedAt: recordedAt,
-    );
-
-    ref.invalidateSelf();
-  }
-
-  /// 運動記録を更新
-  Future<void> updateRecord({
-    required String id,
-    String? exerciseType,
-    String? memo,
-    List<String>? images,
-    int? duration,
-    double? distance,
-    double? calories,
-    DateTime? recordedAt,
-  }) async {
-    final repository = ref.read(exerciseRepositoryProvider);
-    await repository.updateExerciseRecord(
-      id: id,
-      exerciseType: exerciseType,
-      memo: memo,
-      images: images,
-      duration: duration,
-      distance: distance,
-      calories: calories,
-      recordedAt: recordedAt,
-    );
-
-    ref.invalidateSelf();
-  }
-
-  /// 運動記録を削除
-  Future<void> deleteRecord(String id) async {
-    final repository = ref.read(exerciseRepositoryProvider);
-    await repository.deleteExerciseRecord(id);
-
-    ref.invalidateSelf();
-  }
 }
 
 /// 今週の運動回数を取得するProvider

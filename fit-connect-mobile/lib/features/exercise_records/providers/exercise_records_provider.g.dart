@@ -756,7 +756,7 @@ class _ExerciseTotalCaloriesProviderElement
   DateTime? get endDate => (origin as ExerciseTotalCaloriesProvider).endDate;
 }
 
-String _$exerciseRecordsHash() => r'095bf2dcfdaac8f8e5061690eb3468e09b1bd470';
+String _$exerciseRecordsHash() => r'82ceaadd527821408b0a64b8f9767897aa4fd06c';
 
 abstract class _$ExerciseRecords
     extends BuildlessAutoDisposeAsyncNotifier<List<ExerciseRecord>> {
