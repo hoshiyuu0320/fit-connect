@@ -246,6 +246,7 @@ await SupabaseService.initialize();
 - Edit: Only within 5 minutes of creation
 - Trainers: before login (anon) only `id`, `name`, `profile_image_url` can be read (QR / invite-code registration); after login a trainer can read only its own row and a client only its trainer's row; only self can update/insert
 - Clients: Users can only access their own records
+- Records (`weight_records` / `meal_records` / `exercise_records`, phase 5.14): a client writes only its own rows. INSERT only `source = 'manual'` (weight also `healthkit`), no `message_id`, `recorded_at` from now − 31 days to now + 10 min (healthkit weight: now + 1 day; always send UTC, or omit it for the server time). UPDATE only the value columns and `recorded_at` of `manual` rows (weight also `healthkit`); DELETE only `manual` rows. Rejections are 42501 (HTTP 403) with fixed messages `RECORDS_*`
 
 **Common Patterns:**
 ```dart
