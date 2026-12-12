@@ -72,7 +72,7 @@ class DefaultFirebaseOptions {
     projectId: 'fit-connect-540f4',
     storageBucket: 'fit-connect-540f4.firebasestorage.app',
     iosClientId:
-        '59445891214-82pfrrjbq0vbc285navh87nabmn7l1hk.apps.googleusercontent.com',
+        '59445891214-emqueni3c7esof7o6ksdecrcigi01jnh.apps.googleusercontent.com',
     iosBundleId: 'com.astraide.pocketbuddy',
   );
 }

@@ -28,7 +28,7 @@
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>GIDClientID</key>
-	<string>59445891214-82pfrrjbq0vbc285navh87nabmn7l1hk.apps.googleusercontent.com</string>
+	<string>59445891214-emqueni3c7esof7o6ksdecrcigi01jnh.apps.googleusercontent.com</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -44,7 +44,7 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.googleusercontent.apps.59445891214-82pfrrjbq0vbc285navh87nabmn7l1hk</string>
+				<string>com.googleusercontent.apps.59445891214-emqueni3c7esof7o6ksdecrcigi01jnh</string>
 			</array>
 		</dict>
 	</array>
