@@ -1,0 +1,186 @@
+name: iOS TestFlight
+
+# 手動実行のみ。手順は fit-connect-mobile/docs/CI_IOS_RELEASE_SETUP.md を参照。
+# 前提: GitHub Secrets 7件の登録と App Store Connect のアプリレコード作成が済んでいること。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  build-and-upload:
+    name: Build IPA and upload to TestFlight
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      # Secrets の実値はログに出さない。存在チェックと復号にだけ使う。
+      APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+      IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+      IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+      IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+      PROD_ENV_BASE64: ${{ secrets.PROD_ENV_BASE64 }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check required secrets
+        run: |
+          missing=()
+          for name in APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_ISSUER_ID \
+                      APP_STORE_CONNECT_API_KEY_BASE64 IOS_CERTIFICATE_BASE64 \
+                      IOS_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64 \
+                      PROD_ENV_BASE64; do
+            if [ -z "${!name}" ]; then
+              missing+=("$name")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing GitHub Secrets: ${missing[*]}"
+            echo "See fit-connect-mobile/docs/CI_IOS_RELEASE_SETUP.md section 4."
+            exit 1
+          fi
+          echo "All required secrets are present."
+
+      - name: Set up Flutter 3.41.9
+        uses: subosito/flutter-action@v2
+        with:
+          # 3.44 以降は lucide_icons が壊れるため厳密指定。latest 禁止。
+          flutter-version: '3.41.9'
+          channel: stable
+          cache: true
+
+      - name: Restore production .env
+        run: |
+          mkdir -p fit-connect-mobile/assets
+          python3 - <<'PY'
+          import base64, os, pathlib, sys
+          raw = os.environ.get("PROD_ENV_BASE64", "")
+          if not raw:
+              sys.exit("PROD_ENV_BASE64 is empty")
+          data = base64.b64decode(raw)
+          if not data.strip():
+              sys.exit("Decoded .env is empty")
+          pathlib.Path("fit-connect-mobile/assets/.env").write_bytes(data)
+          PY
+          if [ ! -s fit-connect-mobile/assets/.env ]; then
+            echo "::error::fit-connect-mobile/assets/.env was not restored"
+            exit 1
+          fi
+          echo "Restored fit-connect-mobile/assets/.env (contents not shown)."
+
+      - name: Install signing certificate and provisioning profile
+        run: |
+          set -euo pipefail
+          CERT_PATH="$RUNNER_TEMP/distribution.p12"
+          PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+
+          python3 - <<'PY'
+          import base64, os, pathlib
+          tmp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          (tmp / "distribution.p12").write_bytes(
+              base64.b64decode(os.environ["IOS_CERTIFICATE_BASE64"]))
+          (tmp / "profile.mobileprovision").write_bytes(
+              base64.b64decode(os.environ["IOS_PROVISIONING_PROFILE_BASE64"]))
+          PY
+
+          # 一時キーチェーンを作り、配布証明書を取り込む
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$IOS_CERTIFICATE_PASSWORD" \
+            -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN_PATH" \
+            $(security list-keychains -d user | tr -d '"')
+          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+
+          # プロファイルを UUID 名で配置し、実際のプロファイル名を
+          # ExportOptions.plist に反映する（名前の取り違えで落とさないため）
+          PROFILE_PLIST="$RUNNER_TEMP/profile.plist"
+          security cms -D -i "$PROFILE_PATH" > "$PROFILE_PLIST"
+          PROFILE_UUID="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$PROFILE_PLIST")"
+          PROFILE_NAME="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$PROFILE_PLIST")"
+          PROFILE_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$PROFILE_DIR"
+          cp "$PROFILE_PATH" "$PROFILE_DIR/$PROFILE_UUID.mobileprovision"
+          echo "Installed provisioning profile: $PROFILE_NAME ($PROFILE_UUID)"
+
+          python3 - "$PROFILE_NAME" <<'PY'
+          import plistlib, sys
+          path = "fit-connect-mobile/ios/ExportOptions.plist"
+          with open(path, "rb") as f:
+              options = plistlib.load(f)
+          options.setdefault("provisioningProfiles", {})[
+              "com.fitconnect.fitConnectMobile"] = sys.argv[1]
+          with open(path, "wb") as f:
+              plistlib.dump(options, f)
+          print(f"ExportOptions provisioning profile set to: {sys.argv[1]}")
+          PY
+
+      - name: Flutter pub get
+        working-directory: fit-connect-mobile
+        run: flutter pub get
+
+      - name: Build IPA
+        working-directory: fit-connect-mobile
+        run: |
+          set -euo pipefail
+          # ビルド番号は CI 採番（実行番号 + オフセット100）で単調増加させる
+          BUILD_NUMBER=$(( GITHUB_RUN_NUMBER + 100 ))
+          echo "Build number: $BUILD_NUMBER"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          flutter build ipa --release \
+            --build-number="$BUILD_NUMBER" \
+            --export-options-plist=ios/ExportOptions.plist
+          IPA_PATH="$(ls build/ios/ipa/*.ipa | head -n 1)"
+          if [ -z "$IPA_PATH" ] || [ ! -f "$IPA_PATH" ]; then
+            echo "::error::IPA was not produced under build/ios/ipa/"
+            exit 1
+          fi
+          echo "IPA_PATH=$PWD/$IPA_PATH" >> "$GITHUB_ENV"
+          echo "Built IPA: $IPA_PATH"
+
+      - name: Upload to TestFlight with fastlane pilot
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, os, pathlib
+          tmp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          api_key = {
+              "key_id": os.environ["APP_STORE_CONNECT_API_KEY_ID"],
+              "issuer_id": os.environ["APP_STORE_CONNECT_ISSUER_ID"],
+              "key": base64.b64decode(
+                  os.environ["APP_STORE_CONNECT_API_KEY_BASE64"]).decode(),
+              "in_house": False,
+          }
+          path = tmp / "api_key.json"
+          path.write_text(json.dumps(api_key))
+          path.chmod(0o600)
+          PY
+          fastlane pilot upload \
+            --api_key_path "$RUNNER_TEMP/api_key.json" \
+            --ipa "$IPA_PATH" \
+            --skip_waiting_for_build_processing true
+          echo "Uploaded build $BUILD_NUMBER to TestFlight." >> "$GITHUB_STEP_SUMMARY"
+          echo "Apple-side processing may take several minutes before the build appears." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up signing material
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/distribution.p12" \
+                "$RUNNER_TEMP/profile.mobileprovision" \
+                "$RUNNER_TEMP/profile.plist" \
+                "$RUNNER_TEMP/api_key.json"
+          if [ -n "${KEYCHAIN_PATH:-}" ] && [ -f "$KEYCHAIN_PATH" ]; then
+            security delete-keychain "$KEYCHAIN_PATH" || true
+          fi
