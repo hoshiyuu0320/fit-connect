@@ -67,7 +67,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCWdDkbbQzWcfgAlvC_q5UW_Nuy-y5dgG0',
-    appId: '1:59445891214:ios:1274673c36d1d2e10079df',
+    appId: '1:59445891214:ios:14eb4c9c11c38e3f0079df',
     messagingSenderId: '59445891214',
     projectId: 'fit-connect-540f4',
     storageBucket: 'fit-connect-540f4.firebasestorage.app',
