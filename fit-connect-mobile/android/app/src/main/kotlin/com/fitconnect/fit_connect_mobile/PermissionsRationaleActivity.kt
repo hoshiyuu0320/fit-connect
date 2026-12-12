@@ -27,6 +27,6 @@ class PermissionsRationaleActivity : Activity() {
     companion object {
         // lib/features/consent/legal_links.dart の LegalLinks.privacyUrl と同じ値。
         // test/features/consent/health_connect_privacy_policy_test.dart で照合している
-        const val PRIVACY_POLICY_URL = "https://fit-connect-xi.vercel.app/privacy"
+        const val PRIVACY_POLICY_URL = "https://pocket-buddy.app/privacy"
     }
 }

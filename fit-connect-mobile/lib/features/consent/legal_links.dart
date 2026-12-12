@@ -3,8 +3,8 @@ class LegalLinks {
   LegalLinks._();
 
   /// 利用規約
-  static const String termsUrl = 'https://fit-connect-xi.vercel.app/terms';
+  static const String termsUrl = 'https://pocket-buddy.app/terms';
 
   /// プライバシーポリシー
-  static const String privacyUrl = 'https://fit-connect-xi.vercel.app/privacy';
+  static const String privacyUrl = 'https://pocket-buddy.app/privacy';
 }
