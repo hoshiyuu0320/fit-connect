@@ -11,10 +11,15 @@ import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
 import 'package:fit_connect_mobile/core/theme/app_theme.dart';
 import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
 import 'package:fit_connect_mobile/features/messages/presentation/widgets/chat_input.dart';
+import 'package:fit_connect_mobile/features/outbox/data/outbox_store.dart';
+import 'package:fit_connect_mobile/features/outbox/models/outbox_item.dart';
+import 'package:fit_connect_mobile/features/outbox/models/outbox_snapshot.dart';
+import 'package:fit_connect_mobile/features/outbox/presentation/outbox_display.dart';
 import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
 import 'package:fit_connect_mobile/features/quick_record/presentation/weight_record_sheet.dart';
 import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_date_time_field.dart';
 import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_sheet_frame.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_write_feedback.dart';
 import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/trainer_share_toggle.dart';
 import 'package:fit_connect_mobile/features/quick_record/providers/record_write_service.dart';
 import 'package:fit_connect_mobile/features/weight_records/models/weight_record_model.dart';
@@ -24,7 +29,8 @@ import '../fakes.dart';
 
 /// 体重の記録のシート（showWeightRecordSheet）のテスト。
 ///
-/// 書き込みは FakeRecordWriteService に差し替える（呼ばれた引数を残す・nextError で失敗・hold で保存中）。
+/// 書き込みは FakeRecordWriteService に差し替える（呼ばれた引数を残す・nextError で失敗・hold で保存中・
+/// outcome で届いた／送信待ち）。
 /// 日時を選ぶテストは、ホイールの日付の列を読み上げの操作で 1 日前へ回す（「今日」→ 昨日）
 
 const _weightErrorText = '20〜300 kg の数字を、小数1桁までで入れてください';
@@ -32,6 +38,14 @@ const _longCreateFailure = '記録できませんでした。入力はそのま�
 const _longUpdateFailure = '保存できませんでした。入力はそのまま残しています。通信の状態を確認して、もう一度お試しください。';
 const _longDeleteFailure = '削除できませんでした。通信の状態を確認して、もう一度お試しください。';
 const _outOfRangeFailure = '日時を確かめてください。端末の時計がずれていると記録できません。';
+
+/// 送信待ちにしたときのトースト（作成・編集・削除。文言の表のとおり）
+const _queuedCreateText = '送信待ちにしました。つながったら送ります';
+const _queuedUpdateText = '変更を送信待ちにしました。つながったら送ります';
+const _queuedDeleteText = '削除を送信待ちにしました。つながったら送ります';
+
+/// 送信キューを端末に保存できなかったとき（シートの中）
+const _storageFailure = '端末に保存できませんでした。もう一度お試しください。';
 
 /// UUID v4 の形
 final _uuidV4 = RegExp(
@@ -166,6 +180,131 @@ String _dateLabel(DateTime d) {
   return '${local.month}月${local.day}日（${weekdays[local.weekday - 1]}）'
       '${local.hour}:$minute';
 }
+
+/// 書き込みの 1 つの操作（記録する・保存・削除）。結果の知らせのテストで、3 つの操作に同じことを確かめる。
+///
+/// - editing: 開く記録（作成は null）
+/// - call: service の呼び出しの名前（[FakeRecordWriteService.log]）
+/// - primary: 主ボタンの文言（失敗の知らせはこのすぐ上）
+/// - submit: 入力して押す（削除は確認の「削除する」まで）
+/// - kept: 失敗したあとに残っている入力（体重・ひとこと）
+/// - delivered・queued: 届いた・送信待ちにしたときのトースト
+/// - rejection・rejected: 拒否（5.14 のガード）と、そのときシートの中に出す文言
+typedef _Operation = ({
+  String name,
+  WeightRecord? editing,
+  String call,
+  String primary,
+  Future<void> Function(WidgetTester tester) submit,
+  ({String weight, String note}) kept,
+  String delivered,
+  String queued,
+  Object rejection,
+  String rejected,
+});
+
+List<_Operation> _operations() {
+  final record = _manualRecord();
+  return [
+    (
+      name: '記録する',
+      editing: null,
+      call: 'createWeight',
+      primary: '記録する',
+      submit: (tester) async {
+        await tester.enterText(_weightField, '65.2');
+        await tester.enterText(_noteField, '朝イチ');
+        await _tapPrimary(tester, '記録する');
+      },
+      kept: (weight: '65.2', note: '朝イチ'),
+      delivered: '記録しました',
+      queued: _queuedCreateText,
+      rejection: _rejected('RECORDS_COLUMN_LOCKED'),
+      rejected: '記録できませんでした。',
+    ),
+    (
+      name: '保存（編集）',
+      editing: record,
+      call: 'updateWeight',
+      primary: '保存',
+      submit: (tester) async {
+        await tester.enterText(_weightField, '61.9');
+        await _tapPrimary(tester, '保存');
+      },
+      kept: (weight: '61.9', note: '朝イチ'),
+      delivered: '保存しました',
+      queued: _queuedUpdateText,
+      rejection: _rejected('RECORDS_UPDATE_FORBIDDEN'),
+      rejected: '保存できませんでした。',
+    ),
+    (
+      name: '削除',
+      editing: record,
+      call: 'deleteRecord',
+      primary: '保存',
+      submit: (tester) async {
+        await tester.tap(find.text('この記録を削除'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('削除する'));
+        await tester.pumpAndSettle();
+      },
+      kept: (weight: '62.4', note: '朝イチ'),
+      delivered: '削除しました',
+      queued: _queuedDeleteText,
+      rejection: _rejected('RECORDS_DELETE_FORBIDDEN'),
+      rejected: '削除できませんでした。',
+    ),
+  ];
+}
+
+/// ページのトースト（SnackBar）の [text]
+Finder _toast(String text) =>
+    find.descendant(of: find.byType(SnackBar), matching: find.text(text));
+
+/// [op] の失敗: シートは閉じず、[text] が主ボタンのすぐ上に出て、入力は残り、トーストは出ない。
+/// 主ボタンはもう一度押せる（書き込み中の文言ではない）
+void _expectFailureInSheet(WidgetTester tester, _Operation op, String text) {
+  expect(_sheet, findsOneWidget);
+  expect(find.text(text), findsOneWidget);
+  final notice = tester.getRect(find.byType(FcInlineNotice));
+  final button = tester.getRect(_primary(op.primary));
+  expect(button.top - notice.bottom, AppSpacing.md);
+  expect(_textOf(tester, _weightField), op.kept.weight);
+  expect(_textOf(tester, _noteField), op.kept.note);
+  expect(find.byType(SnackBar), findsNothing);
+  expect(find.text('記録しています…'), findsNothing);
+  expect(find.text('保存しています…'), findsNothing);
+  expect(find.text('処理しています…'), findsNothing);
+}
+
+/// 送信キューの項目（体重。アカウント user-1・顧客 client-1）。押した時刻・キューに入れた時刻は今日の 0:00
+OutboxItem _outboxItem({
+  required String id,
+  required OutboxOperation operation,
+  required String recordId,
+  Map<String, Object?> values = const {},
+}) =>
+    OutboxItem(
+      id: id,
+      uid: 'user-1',
+      clientId: 'client-1',
+      kind: RecordKind.weight,
+      operation: operation,
+      recordId: recordId,
+      values: values,
+      pressedAt: _todayAt(0, 0),
+      queuedAt: _todayAt(0, 0),
+    );
+
+/// 体重のタブが [items] を重ねたもの（[records] は届いている行）
+OutboxOverlay<WeightRecord> _overlay(
+  List<OutboxItem> items, {
+  List<WeightRecord> records = const [],
+}) =>
+    weightOutboxOverlay(
+      OutboxSnapshot(uid: 'user-1', items: items, loaded: true),
+      records: records,
+    );
 
 void main() {
   group('作成の見た目', () {
@@ -1008,6 +1147,186 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('削除できませんでした。'), findsOneWidget);
+    });
+  });
+
+  group('結果の知らせ（届いた・送信待ち・拒否・端末に保存できない）', () {
+    for (final op in _operations()) {
+      testWidgets('${op.name}: 送信待ち（queued）なら閉じて「${op.queued}」',
+          (tester) async {
+        final service = FakeRecordWriteService()
+          ..outcome = RecordSubmitOutcome.queued;
+        await _openSheet(tester, service: service, editing: op.editing);
+
+        await op.submit(tester);
+
+        expect(service.log, [op.call]);
+        expect(_sheet, findsNothing);
+        expect(_toast(op.queued), findsOneWidget);
+        expect(find.text(op.delivered), findsNothing);
+      });
+
+      testWidgets('${op.name}: 届いた（delivered）なら今までどおり閉じて「${op.delivered}」',
+          (tester) async {
+        final service = FakeRecordWriteService()
+          ..outcome = RecordSubmitOutcome.delivered;
+        await _openSheet(tester, service: service, editing: op.editing);
+
+        await op.submit(tester);
+
+        expect(service.log, [op.call]);
+        expect(_sheet, findsNothing);
+        expect(_toast(op.delivered), findsOneWidget);
+        expect(find.text(op.queued), findsNothing);
+      });
+
+      testWidgets('${op.name}: 拒否はシートの中に「${op.rejected}」（送信待ちにしない・入力は残る）',
+          (tester) async {
+        final service = FakeRecordWriteService()
+          ..outcome = RecordSubmitOutcome.queued
+          ..nextError = op.rejection;
+        await _openSheet(tester, service: service, editing: op.editing);
+
+        await op.submit(tester);
+
+        expect(service.log, [op.call]);
+        _expectFailureInSheet(tester, op, op.rejected);
+        expect(find.text(op.queued), findsNothing);
+      });
+
+      testWidgets(
+          '${op.name}: 端末に保存できないときは、シートの中に「$_storageFailure」（入力は残る）。'
+          'もう一度押して送信待ちにできる', (tester) async {
+        final service = FakeRecordWriteService()
+          ..outcome = RecordSubmitOutcome.queued
+          ..nextError = const OutboxStorageException('キューのファイルに書けません');
+        await _openSheet(tester, service: service, editing: op.editing);
+
+        await op.submit(tester);
+
+        expect(service.log, [op.call]);
+        _expectFailureInSheet(tester, op, _storageFailure);
+
+        // 端末に書ければ、送信待ちにして閉じる
+        await op.submit(tester);
+        expect(service.log, [op.call, op.call]);
+        expect(_sheet, findsNothing);
+        expect(_toast(op.queued), findsOneWidget);
+      });
+    }
+
+    testWidgets('送信待ちになるまで（最長 5 秒）は「記録しています…」のまま閉じない。返ったら閉じて送信待ちのトースト',
+        (tester) async {
+      final service = FakeRecordWriteService()
+        ..outcome = RecordSubmitOutcome.queued
+        ..hold = Completer<void>();
+      await _openSheet(tester, service: service);
+      await tester.enterText(_weightField, '65.2');
+
+      await tester.tap(_primary('記録する'));
+      await tester.pump();
+      expect(find.text('記録しています…'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(_sheet, findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+
+      service.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(_sheet, findsNothing);
+      expect(_toast(_queuedCreateText), findsOneWidget);
+    });
+
+    testWidgets('送る（トレーナーにも送る）は送信キューに通さない: 送れたら「送りました」', (tester) async {
+      // service の作成・編集・削除が送信待ちを返す設定でも、送るは送れたら届いた
+      final service = FakeRecordWriteService()
+        ..outcome = RecordSubmitOutcome.queued;
+      await _openSheet(tester, service: service);
+
+      await tester.enterText(_weightField, '65.2');
+      await tester.tap(find.text('トレーナーにも送る'));
+      await tester.pumpAndSettle();
+      await _tapPrimary(tester, '送る');
+
+      expect(service.log, ['sendToTrainer']);
+      expect(_sheet, findsNothing);
+      expect(_toast('送りました'), findsOneWidget);
+      expect(find.text(_queuedCreateText), findsNothing);
+    });
+  });
+
+  group('送信待ちの行から開く（送信待ちの値を重ねた行。今の編集と同じ）', () {
+    testWidgets(
+        '送信待ちの作成の行: 題名「体重の記録を編集」・送信待ちの値・「保存」・「この記録を削除」。'
+        '保存はその行を元にし、送信待ちなら「$_queuedUpdateText」', (tester) async {
+      final entry = _overlay([
+        _outboxItem(
+          id: 'item-1',
+          operation: OutboxOperation.create,
+          recordId: 'weight-pending-1',
+          values: const {'weight': 61.1, 'notes': '夜'},
+        ),
+      ]).leading.single;
+      expect(entry.label, OutboxRowLabel.pending);
+      final row = entry.record;
+      final service = FakeRecordWriteService()
+        ..outcome = RecordSubmitOutcome.queued;
+      await _openSheet(tester, service: service, editing: row);
+
+      expect(find.text('体重の記録を編集'), findsOneWidget);
+      expect(_textOf(tester, _weightField), '61.1');
+      expect(_textOf(tester, _noteField), '夜');
+      expect(find.text(_dateLabel(row.recordedAt)), findsOneWidget);
+      expect(find.byType(TrainerShareToggle), findsNothing);
+      expect(_primary('保存'), findsOneWidget);
+      expect(find.text('この記録を削除'), findsOneWidget);
+
+      await tester.enterText(_weightField, '60.8');
+      await _tapPrimary(tester, '保存');
+
+      final call = service.updateWeightCalls.single;
+      expect(call.original, same(row));
+      expect(call.draft, WeightDraft(weightKg: 60.8, note: '夜'));
+      expect(call.recordedAt, isNull);
+      expect(service.log, ['updateWeight']);
+      expect(_sheet, findsNothing);
+      expect(_toast(_queuedUpdateText), findsOneWidget);
+    });
+
+    testWidgets('送信待ちの編集を重ねた行: 重ねた値で開き、削除はその記録の id。送信待ちなら「$_queuedDeleteText」',
+        (tester) async {
+      final record = _manualRecord();
+      final entry = _overlay(
+        [
+          _outboxItem(
+            id: 'item-2',
+            operation: OutboxOperation.update,
+            recordId: record.id,
+            values: const {'weight': 61.5},
+          ),
+        ],
+        records: [record],
+      ).decorate(record);
+      expect(entry.label, OutboxRowLabel.pendingUpdate);
+      final service = FakeRecordWriteService()
+        ..outcome = RecordSubmitOutcome.queued;
+      await _openSheet(tester, service: service, editing: entry.record);
+
+      expect(find.text('体重の記録を編集'), findsOneWidget);
+      expect(_textOf(tester, _weightField), '61.5');
+      expect(_textOf(tester, _noteField), '朝イチ');
+      expect(_primary('保存'), findsOneWidget);
+
+      await tester.tap(find.text('この記録を削除'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('削除する'));
+      await tester.pumpAndSettle();
+
+      final call = service.deleteCalls.single;
+      expect(call.kind, RecordKind.weight);
+      expect(call.id, record.id);
+      expect(_sheet, findsNothing);
+      expect(_toast(_queuedDeleteText), findsOneWidget);
     });
   });
 

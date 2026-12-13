@@ -26,6 +26,14 @@ abstract class RecordPhotoStorage {
   /// 上がらなかったときは null。例外は投げない
   Future<String?> uploadForEstimate(File file);
 
+  /// 写真 [file] を、決めたバケット相対パス [path]（キューに入れるときに決めた `{uid}/{photoId}.jpg`）へ上げる
+  /// （オフラインの送信キュー。フェーズ10.4）。
+  ///
+  /// 上書きはしない。同じパスにもうある（前の試行で上がっていた）ときは成功（送り直しても写真が増えない）。
+  /// ほかの失敗・時間切れ（1 枚 60 秒）は投げる（送る係が、もう一度か送れなかったかに分ける）。
+  /// フォルダはパスで決まっているので、ログイン中のユーザーは見ない（アカウントが合っているかは送る係が見る）
+  Future<void> uploadToPath(File file, String path);
+
   /// バケット相対パス [path] の写真を消す。消せなくても投げない（ログに出すだけ。写真は残る）
   Future<void> delete(String path);
 }
@@ -41,16 +49,20 @@ class SupabaseRecordPhotoStorage implements RecordPhotoStorage {
         StorageService.uploadImage,
     Future<String?> Function(File file, String userId) uploadAiImage =
         StorageService.uploadAiImage,
+    Future<void> Function(File file, String path) uploadImageToPath =
+        StorageService.uploadImageToPath,
     Future<bool> Function(String bucket, String path) deleteByPath =
         StorageService.deleteByPath,
   })  : _currentUserId = currentUserId ?? _sessionUserId,
         _uploadImage = uploadImage,
         _uploadAiImage = uploadAiImage,
+        _uploadImageToPath = uploadImageToPath,
         _deleteByPath = deleteByPath;
 
   final String? Function() _currentUserId;
   final Future<String?> Function(File file, String userId) _uploadImage;
   final Future<String?> Function(File file, String userId) _uploadAiImage;
+  final Future<void> Function(File file, String path) _uploadImageToPath;
   final Future<bool> Function(String bucket, String path) _deleteByPath;
 
   static String? _sessionUserId() =>
@@ -69,6 +81,10 @@ class SupabaseRecordPhotoStorage implements RecordPhotoStorage {
     if (userId == null) return null;
     return _uploadAiImage(file, userId);
   }
+
+  @override
+  Future<void> uploadToPath(File file, String path) =>
+      _uploadImageToPath(file, path);
 
   @override
   Future<void> delete(String path) async {

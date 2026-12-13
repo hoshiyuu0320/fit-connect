@@ -20,6 +20,8 @@ import 'package:fit_connect_mobile/services/notification_service.dart';
 import 'package:fit_connect_mobile/features/health/providers/health_sync_provider.dart';
 import 'package:fit_connect_mobile/features/health/providers/health_provider.dart';
 import 'package:fit_connect_mobile/features/home/providers/notification_navigation_provider.dart';
+import 'package:fit_connect_mobile/features/outbox/providers/outbox_queue.dart';
+import 'package:fit_connect_mobile/features/outbox/services/outbox_sender.dart';
 import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
 import 'package:fit_connect_mobile/features/record_streak/providers/record_streak_provider.dart';
 import 'package:fit_connect_mobile/features/sessions/providers/sessions_provider.dart';
@@ -106,6 +108,9 @@ class _AuthLoadingScreenState extends ConsumerState<_AuthLoadingScreen>
   /// 記録のリマインダーを始めたクライアント（クライアントが分かるたびに1回）
   String? _recordRemindersClientId;
 
+  /// 送信キューの送る係を始めたクライアント（クライアントが分かるたびに1回）
+  String? _outboxSenderClientId;
+
   @override
   void initState() {
     super.initState();
@@ -142,6 +147,13 @@ class _AuthLoadingScreenState extends ConsumerState<_AuthLoadingScreen>
       _maybeRunResumeSync();
       // 記録のリマインダー（日付が変わった・ほかの端末で記録した分を反映する）
       _refreshRecordReminders('resumed');
+      // 送信キュー: 送り直しの間隔を最初に戻して送ってみる
+      // （送る係を始める前〈クライアントが分からない間〉は、前面になったことだけ覚える）
+      ref.read(outboxSenderProvider).onResumed();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      // 送信キュー: 送り直しの間隔のタイマーは前面にいる間だけ（走っている送信は続ける）
+      ref.read(outboxSenderProvider).onPaused();
     }
   }
 
@@ -287,6 +299,19 @@ class _AuthLoadingScreenState extends ConsumerState<_AuthLoadingScreen>
     _refreshRecordReminders(RecordReminderSync.signedInReason);
   }
 
+  /// 送信キューの送る係を始める（クライアントが分かるたびに1回。フェーズ10.4 設計 §4.2）。
+  /// 始めると、このアカウントのキューを読み込んで、送信待ちを送ってみる。
+  ///
+  /// 送る係は前面として始まる（背面・前面は didChangeAppLifecycleState で知らせる）。
+  /// 止めるのは手動のログアウト（AuthNotifier.signOut）だけ（自動のサインアウトでは止めないが、
+  /// 送る係はログインしているアカウントの項目しか送らない）
+  void _startOutboxSenderIfNeeded(String clientId) {
+    if (_outboxSenderClientId == clientId) return;
+    _outboxSenderClientId = clientId;
+
+    ref.read(outboxSenderProvider).start();
+  }
+
   /// 通知タップの受け口。記録のリマインダーは「開く先」を置く（MainScreen が実行する）。
   /// それ以外の通知はこれまでどおりログに出すだけ
   void _handleNotificationTap(String type, String? id) {
@@ -318,6 +343,9 @@ class _AuthLoadingScreenState extends ConsumerState<_AuthLoadingScreen>
   /// ビルド中に副作用を起こさないよう post-frame で一度だけ実行する。
   /// サインアウト完了後は onAuthStateChange 経由で MyApp の StreamBuilder が
   /// 未ログイン側（WelcomeScreen）を表示する。
+  ///
+  /// 送信キューは消さない（手動のログアウトではないので、自動のサインアウトと同じく残す。
+  /// 消すのは AuthNotifier.signOut だけ）
   void _signOutStaleSessionIfNeeded() {
     if (_staleSessionSignOutRequested) return;
     _staleSessionSignOutRequested = true;
@@ -374,6 +402,8 @@ class _AuthLoadingScreenState extends ConsumerState<_AuthLoadingScreen>
           _saveTokenIfNeeded(client.clientId);
           // 記録のリマインダー（通知タップの受け口・予約し直し）
           _startRecordRemindersIfNeeded(client.clientId);
+          // 送信キュー（記録のシートで付けた送信待ちを送る）
+          _startOutboxSenderIfNeeded(client.clientId);
           _syncHealthDataIfNeeded();
           // 同意ゲート（client_id は auth.uid と同一）
           _checkConsentIfNeeded(client.clientId);
@@ -432,6 +462,10 @@ class _AuthLoadingScreenState extends ConsumerState<_AuthLoadingScreen>
           isRetrying: clientAsync.isLoading,
           onRetry: () => ref.invalidate(currentClientProvider),
           onSignOut: _signOutAfterLoadError,
+          // ログアウトでこのアカウントの送信キューを消すので、未送信があれば確認の本文で伝える
+          unsentCount: ref.watch(
+            outboxQueueProvider.select((queue) => queue.unsentCount),
+          ),
         );
       },
     );

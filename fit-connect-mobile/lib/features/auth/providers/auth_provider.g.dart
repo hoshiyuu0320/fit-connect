@@ -44,7 +44,7 @@ final isAuthenticatedProvider = AutoDisposeProvider<bool>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef IsAuthenticatedRef = AutoDisposeProviderRef<bool>;
-String _$authNotifierHash() => r'e4334fa0eb2aa02a03bfada95273c12303a65000';
+String _$authNotifierHash() => r'f26b2cf226c53b5a523ee9a2fbdc858f0a3743ee';
 
 /// 認証状態を管理するProvider
 /// 注意: プロフィール情報はcurrentClientProvider/trainerProfileProviderを使用

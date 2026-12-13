@@ -9,10 +9,10 @@ part of 'record_write_service.dart';
 String _$recordWriteServiceHash() =>
     r'74c6dda022851091dace0e1391a11e95ca0d9f78';
 
-/// 記録タブの記録のシートの保存・送信（アプリで1つ。フェーズ10.2 設計 §5）。
+/// 記録タブの記録のシートの保存・送信（アプリで1つ。フェーズ10.2 設計 §5、フェーズ10.4 設計 D2）。
 ///
-/// 記録タブのページは作り直されるので、画面の外の処理（保存・送信・保存のあとの読み直し・
-/// リマインダーの予約し直し）は、ページの WidgetRef でなく、この keepAlive の provider の Ref で行う
+/// 記録タブのページは作り直されるので、画面の外の処理（キューに入れる・送る・リマインダーの予約し直し）は、
+/// ページの WidgetRef でなく、この keepAlive の provider の Ref で行う
 ///
 /// Copied from [recordWriteService].
 @ProviderFor(recordWriteService)

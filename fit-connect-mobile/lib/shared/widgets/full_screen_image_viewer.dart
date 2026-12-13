@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:fit_connect_mobile/core/theme/app_colors.dart';
@@ -9,6 +11,8 @@ import 'package:lucide_icons/lucide_icons.dart';
 ///
 /// DB に保存された Storage 値（バケット相対パス / レガシーURL / 外部URL）と
 /// バケット名を受け取り、内部で署名URLに解決して表示する。
+/// [localFiles] にある値（まだストレージに無い、端末にしかない写真。送信待ちの食事の写真など）は、
+/// そのファイルで表示する（署名 URL を読まない）。
 ///
 /// 使い方:
 /// ```dart
@@ -27,19 +31,25 @@ class FullScreenImageViewer extends StatefulWidget {
   final String bucket;
   final int initialIndex;
 
+  /// [values] のうち、端末のファイルで出すもの（値 → 端末のファイル）。まだストレージに無い写真
+  /// （送信待ちの食事の写真のコピーなど）で、ここにある値は署名 URL を読まない。既定は空
+  final Map<String, File> localFiles;
+
   const FullScreenImageViewer({
     super.key,
     required this.values,
     required this.bucket,
     this.initialIndex = 0,
+    this.localFiles = const {},
   });
 
-  /// 便利メソッド: フルスクリーンで画像ビューアを表示
+  /// 便利メソッド: フルスクリーンで画像ビューアを表示（[localFiles] はコンストラクタと同じ）
   static void show({
     required BuildContext context,
     required List<String> values,
     required String bucket,
     int initialIndex = 0,
+    Map<String, File> localFiles = const {},
   }) {
     Navigator.of(context).push(
       PageRouteBuilder(
@@ -50,6 +60,7 @@ class FullScreenImageViewer extends StatefulWidget {
             values: values,
             bucket: bucket,
             initialIndex: initialIndex,
+            localFiles: localFiles,
           );
         },
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -66,6 +77,20 @@ class FullScreenImageViewer extends StatefulWidget {
 class _FullScreenImageViewerState extends State<FullScreenImageViewer> {
   late PageController _pageController;
   late int _currentIndex;
+
+  /// 画像の読み込み中（ストレージの画像・端末のファイルで同じ）
+  static const Widget _loading = Center(
+    child: CircularProgressIndicator(color: Colors.white),
+  );
+
+  /// 画像を読めないとき（ストレージの画像・端末のファイルで同じ）
+  static const Widget _failed = Center(
+    child: Icon(
+      LucideIcons.imageOff,
+      color: Colors.white54,
+      size: 64,
+    ),
+  );
 
   @override
   void initState() {
@@ -94,25 +119,31 @@ class _FullScreenImageViewerState extends State<FullScreenImageViewer> {
               setState(() => _currentIndex = index);
             },
             itemBuilder: (context, index) {
+              final value = widget.values[index];
+              final file = widget.localFiles[value];
               return InteractiveViewer(
                 minScale: 0.5,
                 maxScale: 4.0,
                 child: Center(
-                  child: StorageImage(
-                    value: widget.values[index],
-                    bucket: widget.bucket,
-                    fit: BoxFit.contain,
-                    placeholder: const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
-                    ),
-                    errorWidget: const Center(
-                      child: Icon(
-                        LucideIcons.imageOff,
-                        color: Colors.white54,
-                        size: 64,
-                      ),
-                    ),
-                  ),
+                  // 端末にしかない写真はそのファイルで（署名 URL を読まない）
+                  child: file != null
+                      ? Image.file(
+                          file,
+                          fit: BoxFit.contain,
+                          frameBuilder:
+                              (context, child, frame, wasSynchronouslyLoaded) =>
+                                  frame == null && !wasSynchronouslyLoaded
+                                      ? _loading
+                                      : child,
+                          errorBuilder: (_, __, ___) => _failed,
+                        )
+                      : StorageImage(
+                          value: value,
+                          bucket: widget.bucket,
+                          fit: BoxFit.contain,
+                          placeholder: _loading,
+                          errorWidget: _failed,
+                        ),
                 ),
               );
             },

@@ -5,9 +5,16 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show User;
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'package:fit_connect_mobile/features/auth/providers/auth_provider.dart';
+import 'package:fit_connect_mobile/features/outbox/data/outbox_store.dart';
+import 'package:fit_connect_mobile/features/outbox/models/outbox_item.dart';
+import 'package:fit_connect_mobile/features/outbox/models/outbox_snapshot.dart';
+import 'package:fit_connect_mobile/features/outbox/providers/outbox_queue.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
 import 'package:fit_connect_mobile/features/record_reminders/data/record_reminder_settings_storage.dart';
 import 'package:fit_connect_mobile/features/record_reminders/domain/reminder_planner.dart';
 import 'package:fit_connect_mobile/features/record_reminders/models/record_reminder_settings.dart';
@@ -15,10 +22,14 @@ import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kin
 import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
 import 'package:fit_connect_mobile/features/record_reminders/services/reminder_notification_scheduler.dart';
 
+import '../../outbox/fakes.dart';
+
 /// 記録のリマインダーの予約し直し（RecordReminderSync）のテスト。
 ///
-/// 端末の予約・DB・時計・ログインは偽物に差し替える（Supabase・FLN には出ない）。
+/// 端末の予約・DB・時計・ログイン・送信待ちは偽物に差し替える（Supabase・FLN には出ない）。
 /// 設定は SharedPreferences のモックに保存する。
+/// 送信キューから送信待ちを読む部分（readQueuedRecordedTodayFromOutbox）は、本物のキューの provider に
+/// 偽の端末の保存・ログインを入れて確かめる
 
 const _userA = '11111111-1111-1111-1111-111111111111';
 const _userB = '22222222-2222-2222-2222-222222222222';
@@ -54,6 +65,61 @@ RecordReminderSettings _enabled(
 
 Future<void> _save(String userId, RecordReminderSettings settings) =>
     RecordReminderSettingsStorage().save(userId, settings);
+
+/// ログインしているユーザー（送信キューの provider のテスト。null なら未ログイン）
+String? _signedInUser;
+
+class _FakeAuth extends AuthNotifier {
+  @override
+  Future<User?> build() async {
+    final id = _signedInUser;
+    if (id == null) return null;
+    return User(
+      id: id,
+      appMetadata: const {},
+      userMetadata: const {},
+      aud: 'authenticated',
+      createdAt: '2026-01-01T00:00:00Z',
+    );
+  }
+}
+
+/// provider の Ref（readQueuedRecordedTodayFromOutbox に渡す。recordReminderSyncProvider も自分の Ref を渡す）
+final _refProvider = Provider<Ref>((ref) => ref);
+
+/// [_userA] の送信待ちの作成（待ち。押した時刻は 2026-11-07 08:00 JST）
+OutboxItem _queuedCreate(
+  String id,
+  RecordKind kind,
+  Map<String, Object?> values,
+) {
+  final pressedAt = DateTime.utc(2026, 11, 6, 23);
+  return OutboxItem(
+    id: id,
+    uid: _userA,
+    clientId: _userA,
+    kind: kind,
+    operation: OutboxOperation.create,
+    recordId: 'record-$id',
+    values: values,
+    pressedAt: pressedAt,
+    queuedAt: pressedAt,
+  );
+}
+
+/// 読み込みを待てない（whenLoaded が失敗する・終わらない）ときを作るキュー（状態は [snapshot] のまま）
+class _StuckQueue extends OutboxQueue {
+  _StuckQueue(this.snapshot, this.waitForLoad);
+
+  final OutboxSnapshot snapshot;
+  final Future<OutboxSnapshot> Function() waitForLoad;
+
+  @override
+  OutboxSnapshot build() => snapshot;
+
+  @override
+  Future<OutboxSnapshot> whenLoaded() => waitForLoad();
+}
 
 /// 端末の予約を模した ReminderNotificationScheduler（呼ばれた操作を順に記録する）
 class _FakeScheduler implements ReminderNotificationScheduler {
@@ -143,6 +209,21 @@ class _FakeStatus {
     if (error != null) throw error;
     return {...pendingWorkoutDates};
   }
+
+  /// 送信待ちの記録から数えた項目（送信キュー。端末の中なので、DB が読めなくても読める）
+  Set<ReminderKind> queuedToday = {};
+  Object? queuedError;
+  final queuedCalls = <({String userId, tz.TZDateTime nowJst})>[];
+
+  Future<Set<ReminderKind>> readQueuedRecordedToday({
+    required String userId,
+    required tz.TZDateTime nowJst,
+  }) async {
+    queuedCalls.add((userId: userId, nowJst: nowJst));
+    final error = queuedError;
+    if (error != null) throw error;
+    return {...queuedToday};
+  }
 }
 
 void main() {
@@ -158,9 +239,13 @@ void main() {
   late int ensureCalls;
   late RecordReminderSync sync;
 
+  /// [readQueued] は送信待ちを読む関数（省略時は status.readQueuedRecordedToday）。
+  /// [omitQueued] が true なら渡さない（RecordReminderSync の既定）
   RecordReminderSync buildSync({
     RecordReminderSettingsStorage? storage,
     bool rescheduleAllOnSignIn = false,
+    QueuedRecordedTodayReader? readQueued,
+    bool omitQueued = false,
   }) =>
       RecordReminderSync(
         storage: storage ?? RecordReminderSettingsStorage(),
@@ -173,6 +258,8 @@ void main() {
           if (error != null) throw error;
           return clientId;
         },
+        readQueuedRecordedToday:
+            omitQueued ? null : readQueued ?? status.readQueuedRecordedToday,
         rescheduleAllOnSignIn: rescheduleAllOnSignIn,
         now: () {
           final error = nowError;
@@ -597,6 +684,165 @@ void main() {
     });
   });
 
+  group('refresh: 送信待ちの記録（送信キュー。設計 D4）', () {
+    test('送信待ちの体重・夕食は、今日の分だけ予約しない（明日からは予約する）', () async {
+      final settings = _enabled({ReminderKind.weight, ReminderKind.dinner});
+      await _save(_userA, settings);
+      // 体重（07:30）もまだ来ていない時刻にする
+      now = _jst(2026, 11, 7, 6, 0);
+      expect(
+        planFor(settings).map((r) => r.id),
+        containsAll([
+          _id(2026, 11, 7, ReminderKind.weight),
+          _id(2026, 11, 7, ReminderKind.dinner),
+        ]),
+      );
+      status.queuedToday = {ReminderKind.weight, ReminderKind.dinner};
+
+      await sync.refresh(reason: 'record_queued');
+
+      final ids = scheduler.pending.keys.toSet();
+      expect(ids, isNot(contains(_id(2026, 11, 7, ReminderKind.weight))));
+      expect(ids, isNot(contains(_id(2026, 11, 7, ReminderKind.dinner))));
+      expect(ids, contains(_id(2026, 11, 8, ReminderKind.weight)));
+      expect(ids, contains(_id(2026, 11, 8, ReminderKind.dinner)));
+      expect(
+        scheduler.scheduled,
+        planFor(
+          settings,
+          recordedToday: {ReminderKind.weight, ReminderKind.dinner},
+        ),
+      );
+      // ログインしている人の送信待ちを、今（日本時間）で読む
+      expect(status.queuedCalls.single.userId, _userA);
+      expect(status.queuedCalls.single.nowJst, now);
+    });
+
+    test('DB を読めない（オフライン）ときも、送信待ちの夕食で予約済みの今日の分を取り消す', () async {
+      await _save(_userA, _enabled({ReminderKind.dinner}));
+      await sync.refresh(reason: 'signed_in');
+      final todayDinner = _id(2026, 11, 7, ReminderKind.dinner);
+      expect(scheduler.pending, contains(todayDinner));
+
+      // 圏外で夕食を記録した（送信待ち）
+      status.recordedError = Exception('offline');
+      status.queuedToday = {ReminderKind.dinner};
+      scheduler.calls.clear();
+      await sync.refresh(reason: 'record_queued');
+
+      expect(scheduler.calls, ['pending', 'cancel:$todayDinner']);
+      expect(
+          scheduler.pending, contains(_id(2026, 11, 8, ReminderKind.dinner)));
+      // DB は読もうとした（同じ日に読めた結果〈記録なし〉に戻した）
+      expect(status.recordedCalls, hasLength(2));
+    });
+
+    test('届いたあと（キューから消え、DB にある）も、今日の分は止まったまま', () async {
+      await _save(_userA, _enabled({ReminderKind.dinner}));
+      final todayDinner = _id(2026, 11, 7, ReminderKind.dinner);
+      status.queuedToday = {ReminderKind.dinner};
+      await sync.refresh(reason: 'record_queued');
+      expect(scheduler.pending, isNot(contains(todayDinner)));
+
+      status.queuedToday = {};
+      status.recordedToday = {ReminderKind.dinner};
+      scheduler.calls.clear();
+      await sync.refresh(reason: 'record_saved');
+
+      expect(scheduler.calls, ['pending']);
+    });
+
+    test('DB・送信待ち・送ったタグからの推定を合わせる', () async {
+      final settings = _enabled(
+          {ReminderKind.weight, ReminderKind.lunch, ReminderKind.dinner});
+      await _save(_userA, settings);
+      now = _jst(2026, 11, 7, 6, 0);
+      status.recordedToday = {ReminderKind.lunch};
+      status.queuedToday = {ReminderKind.weight};
+
+      sync.onMessageSent(['#食事:夕食']);
+      await pumpEventQueue();
+
+      expect(
+        scheduler.scheduled,
+        planFor(
+          settings,
+          recordedToday: {
+            ReminderKind.weight,
+            ReminderKind.lunch,
+            ReminderKind.dinner,
+          },
+        ),
+      );
+      expect(
+        scheduler.scheduled
+            .where((r) => jstDateKeyOf(r.fireAt) == '2026-11-07'),
+        isEmpty,
+      );
+    });
+
+    test('送信待ちを読めなくても（例外）、予約し直しは続ける（送信待ちなしとして予約する）', () async {
+      final settings = _enabled({ReminderKind.lunch, ReminderKind.dinner});
+      await _save(_userA, settings);
+      status.recordedToday = {ReminderKind.lunch};
+      final expected = planFor(settings, recordedToday: {ReminderKind.lunch});
+      expect(
+        expected.map((r) => r.id),
+        contains(_id(2026, 11, 7, ReminderKind.dinner)),
+      );
+
+      // 非同期に失敗する
+      status.queuedError = StateError('queue');
+      await expectLater(sync.refresh(reason: 'test'), completes);
+      expect(scheduler.scheduled, expected);
+
+      // 呼んだその場で投げる
+      scheduler = _FakeScheduler();
+      sync = buildSync(
+        readQueued: ({required userId, required nowJst}) =>
+            throw StateError('sync'),
+      );
+      await expectLater(sync.refresh(reason: 'test'), completes);
+      expect(scheduler.scheduled, expected);
+    });
+
+    test('記録の項目（体重・食事）がオフなら、送信待ちも読まない（DB と同じ）', () async {
+      await _save(_userA, _enabled({ReminderKind.workout}));
+      await sync.refresh(reason: 'test');
+      expect(status.recordedCalls, isEmpty);
+      expect(status.queuedCalls, isEmpty);
+
+      await _save(_userA, _enabled({ReminderKind.weight}));
+      await sync.refresh(reason: 'test');
+      expect(status.recordedCalls, hasLength(1));
+      expect(status.queuedCalls, hasLength(1));
+    });
+
+    test('ログインしていない・クライアントが分からないときは、送信待ちを読まない', () async {
+      await _save(_userA, _enabled({ReminderKind.dinner}));
+
+      userId = null;
+      await sync.refresh(reason: 'test');
+      userId = _userA;
+      clientId = null;
+      await sync.refresh(reason: 'test');
+
+      expect(status.queuedCalls, isEmpty);
+    });
+
+    test('読む関数を省略したときは、送信待ちを数えない（今までどおり）', () async {
+      sync = buildSync(omitQueued: true);
+      final settings = _enabled({ReminderKind.dinner});
+      await _save(_userA, settings);
+      status.queuedToday = {ReminderKind.dinner};
+
+      await sync.refresh(reason: 'test');
+
+      expect(scheduler.scheduled, planFor(settings));
+      expect(status.queuedCalls, isEmpty);
+    });
+  });
+
   group('onMessageSent', () {
     test('夕食を送ったら今日の夕食を止め、DB にまだ記録が無くても、後の予約し直しで止まったまま', () async {
       await _save(_userA, _enabled({ReminderKind.dinner}));
@@ -902,6 +1148,9 @@ void main() {
         container.read(recordReminderSettingsStorageProvider),
         isA<RecordReminderSettingsStorage>(),
       );
+      // 送信キューは予約し直すときに読む（作るときには作らない・読まない）
+      expect(container.exists(outboxQueueProvider), isFalse);
+      expect(container.exists(outboxStoreProvider), isFalse);
     });
 
     test('Android だけ、起動・ログイン時にすべて予約し直す（rescheduleAllOnSignIn）', () {
@@ -920,6 +1169,152 @@ void main() {
           reason: '$platform',
         );
       }
+    });
+  });
+
+  group('readQueuedRecordedTodayFromOutbox（送信キューから送信待ちを読む）', () {
+    late FakeOutboxStore store;
+
+    setUp(() {
+      _signedInUser = _userA;
+      store = FakeOutboxStore()
+        ..files[_userA] = [
+          _queuedCreate('w', RecordKind.weight, const {'weight': 61.1}),
+          _queuedCreate('d', RecordKind.meal, const {'meal_type': 'dinner'}),
+        ];
+    });
+
+    /// 本物のキューの provider に、偽の端末の保存・ログインを入れた container（画面の代わりにキューを購読する）
+    Future<ProviderContainer> signedIn() async {
+      final container = ProviderContainer(overrides: [
+        authNotifierProvider.overrideWith(_FakeAuth.new),
+        outboxStoreProvider.overrideWithValue(store),
+      ]);
+      addTearDown(container.dispose);
+      container.listen(outboxQueueProvider, (_, __) {});
+      await container.read(authNotifierProvider.future);
+      return container;
+    }
+
+    test('キューの読み込みが終わるまで待ってから数える（読み終える前の空のキューでは数えない）', () async {
+      store.holds['load'] = Completer<void>();
+      final container = await signedIn();
+
+      var done = false;
+      final reading = readQueuedRecordedTodayFromOutbox(
+        container.read(_refProvider),
+        userId: _userA,
+        nowJst: now,
+      ).whenComplete(() => done = true);
+      await pumpEventQueue();
+
+      // ファイルを読んでいる間（uid だけの、項目の無い状態）は返さない
+      expect(done, isFalse);
+      expect(container.read(outboxQueueProvider).loaded, isFalse);
+      expect(container.read(outboxQueueProvider).items, isEmpty);
+
+      store.holds.remove('load')!.complete();
+      expect(await reading, {ReminderKind.weight, ReminderKind.dinner});
+    });
+
+    test('読み込みが wait までに終わらなければ、読み込み前なので数えない（読み終えたあとは数える）', () async {
+      store.holds['load'] = Completer<void>();
+      final container = await signedIn();
+      final ref = container.read(_refProvider);
+
+      expect(
+        await readQueuedRecordedTodayFromOutbox(
+          ref,
+          userId: _userA,
+          nowJst: now,
+          wait: const Duration(milliseconds: 10),
+        ),
+        isEmpty,
+      );
+
+      store.holds.remove('load')!.complete();
+      expect(
+        await readQueuedRecordedTodayFromOutbox(ref,
+            userId: _userA, nowJst: now),
+        {ReminderKind.weight, ReminderKind.dinner},
+      );
+    });
+
+    test('ほかのユーザーとして読むと数えない（キューはログインしているアカウントのもの）', () async {
+      final container = await signedIn();
+
+      expect(
+        await readQueuedRecordedTodayFromOutbox(
+          container.read(_refProvider),
+          userId: _userB,
+          nowJst: now,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('読み込みを待てない（失敗・時間切れ）ときは、今の状態が読み込み済みならそれで数え、そうでなければ数えない', () async {
+      final items = [
+        _queuedCreate('w', RecordKind.weight, const {'weight': 61.1}),
+      ];
+      final cases = <(
+        String,
+        Future<OutboxSnapshot> Function(),
+        bool,
+        Set<ReminderKind>
+      )>[
+        (
+          '失敗・読み込み済み',
+          () async => throw const OutboxStorageException('読めない'),
+          true,
+          {ReminderKind.weight},
+        ),
+        // 読み込み前の状態に項目があっても使わない
+        (
+          '失敗・読み込み前',
+          () async => throw const OutboxStorageException('読めない'),
+          false,
+          <ReminderKind>{},
+        ),
+        (
+          '時間切れ・読み込み済み',
+          () => Completer<OutboxSnapshot>().future,
+          true,
+          {ReminderKind.weight},
+        ),
+        (
+          '時間切れ・読み込み前',
+          () => Completer<OutboxSnapshot>().future,
+          false,
+          <ReminderKind>{},
+        ),
+      ];
+      for (final (name, waitForLoad, loaded, expected) in cases) {
+        final container = ProviderContainer(overrides: [
+          outboxQueueProvider.overrideWith(
+            () => _StuckQueue(
+              OutboxSnapshot(uid: _userA, items: items, loaded: loaded),
+              waitForLoad,
+            ),
+          ),
+        ]);
+        addTearDown(container.dispose);
+
+        expect(
+          await readQueuedRecordedTodayFromOutbox(
+            container.read(_refProvider),
+            userId: _userA,
+            nowJst: now,
+            wait: const Duration(milliseconds: 10),
+          ),
+          expected,
+          reason: name,
+        );
+      }
+    });
+
+    test('待つ長さの既定は3秒', () {
+      expect(reminderOutboxLoadWait, const Duration(seconds: 3));
     });
   });
 }

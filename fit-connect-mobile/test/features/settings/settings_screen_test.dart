@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -19,6 +20,10 @@ import 'package:fit_connect_mobile/features/auth/providers/current_user_provider
 import 'package:fit_connect_mobile/features/health/presentation/screens/health_settings_screen.dart';
 import 'package:fit_connect_mobile/features/health/providers/health_provider.dart';
 import 'package:fit_connect_mobile/features/health/providers/health_sync_provider.dart';
+import 'package:fit_connect_mobile/features/outbox/models/outbox_item.dart';
+import 'package:fit_connect_mobile/features/outbox/models/outbox_snapshot.dart';
+import 'package:fit_connect_mobile/features/outbox/providers/outbox_queue.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
 import 'package:fit_connect_mobile/features/record_reminders/models/record_reminder_settings.dart';
 import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
 import 'package:fit_connect_mobile/features/record_reminders/presentation/screens/record_reminder_settings_screen.dart';
@@ -136,6 +141,36 @@ class _FailingReminderSettings extends RecordReminderSettingsNotifier {
       throw StateError('prefs failed');
 }
 
+/// 送信キュー（端末のファイルには触れない）。決まった状態を返すだけ
+class _FixedOutboxQueue extends OutboxQueue {
+  _FixedOutboxQueue(this.snapshot);
+
+  final OutboxSnapshot snapshot;
+
+  @override
+  OutboxSnapshot build() => snapshot;
+}
+
+/// 未送信の記録 [count] 件（送信待ち・送れなかったを混ぜる）のキュー
+OutboxSnapshot _outboxWithUnsent(int count) => OutboxSnapshot(
+      uid: 'client-1',
+      loaded: true,
+      items: [
+        for (var i = 0; i < count; i++)
+          OutboxItem(
+            id: 'item-$i',
+            uid: 'client-1',
+            clientId: 'client-1',
+            kind: RecordKind.values[i % RecordKind.values.length],
+            operation: OutboxOperation.create,
+            recordId: 'record-$i',
+            pressedAt: DateTime.utc(2026, 12, 5, 22),
+            queuedAt: DateTime.utc(2026, 12, 5, 22),
+            state: i.isEven ? OutboxState.pending : OutboxState.failed,
+          ),
+      ],
+    );
+
 /// 体重・夕食をオンにした記録のリマインダーの設定
 RecordReminderSettings _weightAndDinnerOn() => RecordReminderSettings.defaults()
     .withSetting(
@@ -201,8 +236,14 @@ void main() {
 
     /// 記録のリマインダーの設定（省略時は既定 = すべてオフ）
     RecordReminderSettingsNotifier Function()? reminders,
+
+    /// 送信キューの未送信の記録の数（ログアウトの確認の本文が変わる）
+    int unsentCount = 0,
+
+    /// 画面の大きさ（既定は全体が入る縦長）
+    Size surfaceSize = const Size(390, 2200),
   }) async {
-    await tester.binding.setSurfaceSize(const Size(390, 2200));
+    await tester.binding.setSurfaceSize(surfaceSize);
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     auth = _AuthLog();
@@ -231,6 +272,10 @@ void main() {
           // 記録のリマインダーの画面を開いたときの通知の許可（Firebase には触れない）
           reminderNotificationPermissionProvider.overrideWith(
             (ref) async => ReminderNotificationPermission.granted,
+          ),
+          // 送信キュー（ログアウトの確認で未送信の数を読む）
+          outboxQueueProvider.overrideWith(
+            () => _FixedOutboxQueue(_outboxWithUnsent(unsentCount)),
           ),
           packageInfoProvider.overrideWith(
             (ref) async => PackageInfo(
@@ -817,6 +862,126 @@ void main() {
       expect(auth.signOuts, 1);
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.textContaining('ログアウトに失敗しました'), findsOneWidget);
+    });
+  });
+
+  group('SettingsScreen ログアウトの確認と未送信の記録（フェーズ10.4）', () {
+    Finder dialogAction(String label) => find.descendant(
+          of: find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextButton),
+          ),
+          matching: find.text(label),
+        );
+
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      final isDark = brightness == Brightness.dark;
+
+      testWidgets(
+          '${isDark ? 'ダーク' : 'ライト'}: 未送信の記録があれば、本文で件数と、ログアウトすると送られないことを伝える'
+          '（題・ボタン・色はそのまま）', (tester) async {
+        await pumpSettings(
+          tester,
+          unsentCount: 3,
+          theme: isDark ? AppTheme.darkTheme : AppTheme.lightTheme,
+        );
+        final colors =
+            isDark ? AppColorsExtension.dark : AppColorsExtension.light;
+
+        await tester.tap(find.text('ログアウト'));
+        await tester.pumpAndSettle();
+
+        const message = 'まだ送っていない記録が 3 件あります。ログアウトすると、これらは送られません。';
+        expect(find.text(message), findsOneWidget);
+        expect(find.text('ログアウトしますか？'), findsNothing);
+        // 件数は文の中の普通の文字（色・太さで強調しない）。行数を決めない
+        final content = tester.widget<Text>(find.text(message));
+        expect(content.style, isNull);
+        expect(content.maxLines, isNull);
+        // 題とボタン・色は今のまま
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('ログアウト'),
+          ),
+          findsNWidgets(2),
+        );
+        final cancel = tester.widget<Text>(dialogAction('キャンセル'));
+        expect(cancel.style?.color, colors.textSecondary);
+        final confirm = tester.widget<Text>(dialogAction('ログアウト'));
+        expect(confirm.style?.color, colors.error);
+        expect(confirm.style?.fontWeight, FontWeight.w500);
+
+        // 「ログアウト」でいつもどおりログアウトする（キューを消すのは signOut）
+        await tester.tap(dialogAction('ログアウト'));
+        await tester.pumpAndSettle();
+        expect(auth.signOuts, 1);
+        expect(find.byType(AlertDialog), findsNothing);
+      });
+    }
+
+    testWidgets('未送信が無ければ「ログアウトしますか？」のまま', (tester) async {
+      await pumpSettings(tester, unsentCount: 0);
+
+      await tester.tap(find.text('ログアウト'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ログアウトしますか？'), findsOneWidget);
+      expect(find.textContaining('まだ送っていない記録'), findsNothing);
+    });
+
+    testWidgets('「キャンセル」なら、未送信があってもログアウトしない', (tester) async {
+      await pumpSettings(tester, unsentCount: 1);
+
+      await tester.tap(find.text('ログアウト'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('まだ送っていない記録が 1 件あります。ログアウトすると、これらは送られません。'),
+        findsOneWidget,
+      );
+      await tester.tap(dialogAction('キャンセル'));
+      await tester.pumpAndSettle();
+
+      expect(auth.signOuts, 0);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('幅 320・文字拡大 2.0: 本文は縮めずに折り返して切れず、ボタンまで画面の中で押せる', (tester) async {
+      await pumpSettings(
+        tester,
+        unsentCount: 12,
+        textScale: 2.0,
+        surfaceSize: const Size(320, 568),
+      );
+
+      await tester.ensureVisible(find.text('ログアウト'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ログアウト'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      const message = 'まだ送っていない記録が 12 件あります。ログアウトすると、これらは送られません。';
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(message));
+      expect(paragraph.textScaler, const TextScaler.linear(2.0));
+      expect(paragraph.didExceedMaxLines, isFalse);
+      // 折り返して何行にもなる
+      expect(
+        paragraph.size.height,
+        greaterThan(paragraph
+                .getFullHeightForCaret(const TextPosition(offset: 0)) *
+            2),
+      );
+      final dialog = tester.getRect(find.byType(AlertDialog));
+      final messageRect = tester.getRect(find.text(message));
+      expect(messageRect.left, greaterThanOrEqualTo(dialog.left));
+      expect(messageRect.right, lessThanOrEqualTo(dialog.right));
+      expect(tester.getRect(dialogAction('ログアウト')).bottom,
+          lessThanOrEqualTo(568));
+
+      await tester.tap(dialogAction('ログアウト'));
+      await tester.pumpAndSettle();
+      expect(auth.signOuts, 1);
+      expect(tester.takeException(), isNull);
     });
   });
 
