@@ -6,8 +6,8 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'プライバシーポリシー | FIT-CONNECT',
-  description: 'FIT-CONNECTのプライバシーポリシーです。',
+  title: 'プライバシーポリシー | Pocket Buddy',
+  description: 'Pocket Buddyのプライバシーポリシーです。',
 };
 
 function Section({
@@ -38,7 +38,7 @@ export default function PrivacyPage() {
       </p>
 
       <p className="mt-8 text-sm leading-7 text-[#334155]">
-        ASTRAIDE ARC（星田優哉）（以下「当方」といいます）は、当方が提供するサービス「FIT-CONNECT」（以下「本サービス」といいます）における利用者の情報の取扱いについて、以下のとおりプライバシーポリシー（以下「本ポリシー」といいます）を定めます。
+        ASTRAIDE ARC（星田優哉）（以下「当方」といいます）は、当方が提供するサービス「Pocket Buddy」（以下「本サービス」といいます）における利用者の情報の取扱いについて、以下のとおりプライバシーポリシー（以下「本ポリシー」といいます）を定めます。
       </p>
       <p className="mt-3 text-sm leading-7 text-[#334155]">
         なお、顧客（トレーナーの指導を受ける方）の健康関連情報については、個人情報の保護に関する法律における個人情報取扱事業者は各トレーナーであり、当方はトレーナーから取扱いの委託を受ける立場として、本ポリシーに従いこれを取り扱います。

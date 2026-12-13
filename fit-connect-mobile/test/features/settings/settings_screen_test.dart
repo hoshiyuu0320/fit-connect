@@ -234,7 +234,7 @@ void main() {
           ),
           packageInfoProvider.overrideWith(
             (ref) async => PackageInfo(
-              appName: 'FIT-CONNECT',
+              appName: 'Pocket Buddy',
               packageName: 'jp.example.fitconnect',
               version: '1.0.0',
               buildNumber: '1',
@@ -297,7 +297,7 @@ void main() {
         ]) {
           expect(find.text(title), findsOneWidget, reason: title);
         }
-        expect(find.text('FIT-CONNECT バージョン 1.0.0'), findsOneWidget);
+        expect(find.text('Pocket Buddy バージョン 1.0.0'), findsOneWidget);
       });
     });
 

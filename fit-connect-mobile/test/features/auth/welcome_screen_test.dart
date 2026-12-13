@@ -53,7 +53,7 @@ void main() {
     testWidgets('文言と主要な導線が表示される', (tester) async {
       await pumpWelcome(tester);
 
-      expect(find.text('FIT-CONNECT'), findsOneWidget);
+      expect(find.text('Pocket Buddy'), findsOneWidget);
       expect(find.text('トレーナーとつながって目標を達成しよう'), findsOneWidget);
       expect(find.text('メッセージで記録'), findsOneWidget);
       expect(find.text('目標を管理'), findsOneWidget);

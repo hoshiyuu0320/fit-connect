@@ -100,7 +100,7 @@ export function HeroSection() {
             パーソナルトレーナーの顧客管理を、これひとつで。
           </h1>
           <p className="mt-6 text-base leading-relaxed text-[#475569] sm:text-lg">
-            顧客とのメッセージ、食事・体重の記録、ワークアウト計画、回数券の管理まで。FIT-CONNECT
+            顧客とのメッセージ、食事・体重の記録、ワークアウト計画、回数券の管理まで。Pocket Buddy Studio
             は個人トレーナーのための一体型顧客管理ツールです。AI
             が食事写真から栄養素を推定し、日々のチェックの手間を減らします。
           </p>

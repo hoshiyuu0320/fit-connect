@@ -53,7 +53,7 @@ export default function LoginPage() {
             <div className="w-full max-w-md">
                 {/* Logo */}
                 <div className="text-center mb-8">
-                    <span className="text-[#0F172A] text-xl font-bold tracking-widest">FIT CONNECT</span>
+                    <span className="text-[#0F172A] text-xl font-bold tracking-tight">Pocket Buddy Studio</span>
                 </div>
 
                 {/* Card */}

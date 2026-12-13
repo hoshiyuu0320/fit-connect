@@ -16,7 +16,7 @@ import { FinalCtaSection } from '@/components/marketing/FinalCtaSection'
 import { LandingFooter } from '@/components/marketing/LandingFooter'
 
 export const metadata: Metadata = {
-  title: 'FIT-CONNECT | パーソナルトレーナーのための顧客管理ツール',
+  title: 'Pocket Buddy Studio | パーソナルトレーナーのための顧客管理ツール',
   description:
     '顧客とのメッセージ、食事・体重の記録、ワークアウト計画、回数券の管理までを一体化した、個人パーソナルトレーナー向けの顧客管理ツール。AIが食事写真からカロリー・PFCを推定し、日々のチェックの手間を減らします。',
 }

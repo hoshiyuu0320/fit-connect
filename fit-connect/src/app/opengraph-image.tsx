@@ -2,15 +2,15 @@ import { ImageResponse } from 'next/og';
 
 export const runtime = 'edge';
 
-export const alt = 'FIT-CONNECT | パーソナルトレーナーのための顧客管理ツール';
+export const alt = 'Pocket Buddy Studio | パーソナルトレーナーのための顧客管理ツール';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
 const HEADLINE_JA = 'パーソナルトレーナーのための顧客管理ツール';
 // フォント取得に失敗した場合のフォールバック（デフォルトフォントは日本語グリフ非対応のため）
 const HEADLINE_EN = 'Client Management Tool for Personal Trainers';
-const LOGO_MARK = 'FC';
-const LOGO_TEXT = 'FitConnect';
+const LOGO_MARK = 'PB';
+const LOGO_TEXT = 'Pocket Buddy Studio';
 
 /**
  * Google Fonts から Noto Sans JP を使用グリフのみサブセット取得する。

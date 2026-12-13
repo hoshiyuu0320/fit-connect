@@ -238,7 +238,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 24),
 
                         Text(
-                          widget.isRegistration ? 'メールアドレス認証' : 'FIT-CONNECT',
+                          widget.isRegistration ? 'メールアドレス認証' : 'Pocket Buddy',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 28,

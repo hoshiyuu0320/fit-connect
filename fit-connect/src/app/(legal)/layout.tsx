@@ -20,7 +20,7 @@ export default function LegalLayout({
             href="/"
             className="text-[#0F172A] text-sm font-bold tracking-widest hover:text-[#334155] transition-colors"
           >
-            FIT-CONNECT
+            Pocket Buddy
           </Link>
         </div>
       </header>
@@ -53,7 +53,7 @@ export default function LegalLayout({
               特定商取引法に基づく表記
             </Link>
           </nav>
-          <p className="text-xs text-[#94A3B8]">© 2026 FIT-CONNECT</p>
+          <p className="text-xs text-[#94A3B8]">© 2026 Pocket Buddy</p>
         </div>
       </footer>
     </div>

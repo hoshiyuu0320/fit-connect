@@ -61,7 +61,7 @@ secure_password_change = false
 #     Dashboard > Authentication > Emails > Templates > Magic Link に
 #     supabase/templates/magic_link.html の中身を貼り付けて反映する。
 [auth.email.template.magic_link]
-subject = "FIT-CONNECT ログインリンク"
+subject = "Pocket Buddy ログインリンク"
 content_path = "./supabase/templates/magic_link.html"
 
 # 新規ユーザーの signInWithOtp は mail_type = confirmation として送信されるため、
@@ -70,7 +70,7 @@ content_path = "./supabase/templates/magic_link.html"
 #     Dashboard > Authentication > Emails > Templates > Confirm signup に
 #     supabase/templates/confirmation.html の中身を貼り付けて反映する。
 [auth.email.template.confirmation]
-subject = "FIT-CONNECT アカウント登録の確認"
+subject = "Pocket Buddy アカウント登録の確認"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.sms]

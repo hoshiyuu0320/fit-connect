@@ -53,7 +53,7 @@ export function FeatureSection() {
     <section className="bg-white">
       <div className="max-w-6xl mx-auto px-4 py-16 sm:px-6 sm:py-24">
         <h2 className="text-center text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
-          FIT-CONNECT でできること
+          Pocket Buddy Studio でできること
         </h2>
         <p className="mx-auto mt-4 max-w-2xl text-center text-sm leading-relaxed text-[#64748B] sm:text-base">
           日々のトレーナー業務に必要な機能を、ひとつのツールにまとめました。

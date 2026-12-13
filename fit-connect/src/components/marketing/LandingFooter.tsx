@@ -16,10 +16,10 @@ export function LandingFooter() {
       <div className="max-w-6xl mx-auto flex flex-col items-center gap-6 px-4 py-10 sm:px-6 lg:flex-row lg:justify-between">
         <div className="flex items-center gap-2.5">
           <span className="w-8 h-8 bg-[#0F172A] rounded-md flex items-center justify-center text-[#14B8A6] font-bold text-[11px]">
-            FC
+            PB
           </span>
           <span className="font-bold text-[16px] text-[#0F172A] tracking-tight">
-            FitConnect
+            Pocket Buddy Studio
           </span>
         </div>
 
@@ -35,7 +35,7 @@ export function LandingFooter() {
           ))}
         </nav>
 
-        <p className="text-xs text-[#94A3B8]">© 2026 FIT-CONNECT</p>
+        <p className="text-xs text-[#94A3B8]">© 2026 Pocket Buddy Studio</p>
       </div>
     </footer>
   )
