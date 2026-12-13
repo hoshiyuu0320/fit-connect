@@ -1,5 +1,5 @@
-name: fit_connect_mobile
-description: "FIT-CONNECT クライアント向けモバイルアプリ"
+name: pocket_buddy
+description: "Pocket Buddy クライアント向けモバイルアプリ"
 publish_to: 'none'
 version: 1.0.0+1
 

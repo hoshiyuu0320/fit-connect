@@ -4,14 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
-import 'package:fit_connect_mobile/features/auth/providers/auth_provider.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/messages/data/message_repository.dart';
-import 'package:fit_connect_mobile/features/messages/models/message_model.dart';
-import 'package:fit_connect_mobile/features/messages/providers/messages_provider.dart';
-import 'package:fit_connect_mobile/features/messages/providers/paginated_messages_state.dart';
-import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
-import 'package:fit_connect_mobile/features/record_streak/providers/record_streak_provider.dart';
+import 'package:pocket_buddy/features/auth/providers/auth_provider.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/messages/data/message_repository.dart';
+import 'package:pocket_buddy/features/messages/models/message_model.dart';
+import 'package:pocket_buddy/features/messages/providers/messages_provider.dart';
+import 'package:pocket_buddy/features/messages/providers/paginated_messages_state.dart';
+import 'package:pocket_buddy/features/record_reminders/services/record_reminder_sync.dart';
+import 'package:pocket_buddy/features/record_streak/providers/record_streak_provider.dart';
 
 import '../../record_reminders/fake_record_reminder_sync.dart';
 import '../messages_test_support.dart';

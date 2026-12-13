@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 /// オンボーディング後段フローの1ステップ分の共通レイアウト

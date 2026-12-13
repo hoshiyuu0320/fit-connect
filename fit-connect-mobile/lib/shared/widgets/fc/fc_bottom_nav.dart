@@ -3,9 +3,9 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_text_styles.dart';
 import 'fc_pressable.dart';
 
 /// [FcBottomNav] の 1 タブ

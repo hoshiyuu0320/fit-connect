@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/record_date_format.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/meal_records/presentation/widgets/record_date_format.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 import 'exercise_kind.dart';
 
 /// 「今週の記録」カード（運動）。月曜から日曜までの 7 日を並べ、運動した日の下に

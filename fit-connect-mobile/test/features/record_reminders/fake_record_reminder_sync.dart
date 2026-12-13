@@ -1,4 +1,4 @@
-import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
+import 'package:pocket_buddy/features/record_reminders/services/record_reminder_sync.dart';
 
 /// 呼ばれた操作を記録するだけの RecordReminderSync（端末の予約・Supabase には触れない）。
 ///

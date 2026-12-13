@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException, SupabaseClient;
 
-import 'package:fit_connect_mobile/features/messages/data/message_repository.dart';
+import 'package:pocket_buddy/features/messages/data/message_repository.dart';
 
 import '../../../shared/fake_supabase_rest_server.dart';
 

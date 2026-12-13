@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/features/client_notes/models/client_note_model.dart';
+import 'package:pocket_buddy/features/client_notes/models/client_note_model.dart';
 
 /// ClientNoteRepository の明示列指定で返ってくる1行（`sessions` は付けずに返す）
 Map<String, dynamic> makeNoteJson() => {

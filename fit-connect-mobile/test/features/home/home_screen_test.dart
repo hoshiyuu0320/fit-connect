@@ -4,13 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:fit_connect_mobile/features/home/presentation/screens/home_screen.dart';
-import 'package:fit_connect_mobile/features/home/presentation/widgets/coach_comment_card.dart';
-import 'package:fit_connect_mobile/features/home/presentation/widgets/goal_card.dart';
-import 'package:fit_connect_mobile/features/onboarding_flow/presentation/widgets/getting_started_card.dart';
-import 'package:fit_connect_mobile/features/record_streak/domain/record_streak_view.dart';
-import 'package:fit_connect_mobile/features/sessions/presentation/widgets/next_session_card.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/features/home/presentation/screens/home_screen.dart';
+import 'package:pocket_buddy/features/home/presentation/widgets/coach_comment_card.dart';
+import 'package:pocket_buddy/features/home/presentation/widgets/goal_card.dart';
+import 'package:pocket_buddy/features/onboarding_flow/presentation/widgets/getting_started_card.dart';
+import 'package:pocket_buddy/features/record_streak/domain/record_streak_view.dart';
+import 'package:pocket_buddy/features/sessions/presentation/widgets/next_session_card.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 import 'home_test_support.dart';
 

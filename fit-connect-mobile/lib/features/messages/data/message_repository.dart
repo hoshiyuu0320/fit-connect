@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:fit_connect_mobile/features/messages/models/message_model.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/features/messages/models/message_model.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class MessageRepository {

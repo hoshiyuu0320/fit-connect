@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/features/record_streak/models/record_streak_status.dart';
+import 'package:pocket_buddy/features/record_streak/models/record_streak_status.dart';
 
 void main() {
   group('RecordStreakStatus.fromRow（get_record_streak の 1 行）', () {

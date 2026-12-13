@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/chat_input.dart';
-import 'package:fit_connect_mobile/shared/data/record_write.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/chat_input.dart';
+import 'package:pocket_buddy/shared/data/record_write.dart';
 
 // ============================================
 // 記録のシートの書き込みの知らせ（フェーズ10.2 設計 §4.8）

@@ -4,11 +4,11 @@ import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_sheet_frame.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/quick_record/presentation/widgets/record_sheet_frame.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// 記録のシートの枠（showRecordSheet・RecordSheetFrame・破棄の確認・RecordDeleteButton）のテスト。
 ///

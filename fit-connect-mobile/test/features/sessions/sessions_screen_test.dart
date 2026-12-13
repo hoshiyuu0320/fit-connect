@@ -4,17 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/auth/models/trainer_model.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/client_notes/models/client_note_model.dart';
-import 'package:fit_connect_mobile/features/client_notes/presentation/screens/client_note_detail_screen.dart';
-import 'package:fit_connect_mobile/features/sessions/models/session_model.dart';
-import 'package:fit_connect_mobile/features/sessions/presentation/screens/sessions_screen.dart';
-import 'package:fit_connect_mobile/features/sessions/providers/sessions_provider.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/auth/models/trainer_model.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/client_notes/models/client_note_model.dart';
+import 'package:pocket_buddy/features/client_notes/presentation/screens/client_note_detail_screen.dart';
+import 'package:pocket_buddy/features/sessions/models/session_model.dart';
+import 'package:pocket_buddy/features/sessions/presentation/screens/sessions_screen.dart';
+import 'package:pocket_buddy/features/sessions/providers/sessions_provider.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// セッション一覧画面の表示テスト。
 ///

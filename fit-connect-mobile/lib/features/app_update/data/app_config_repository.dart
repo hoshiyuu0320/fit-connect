@@ -1,6 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 
 part 'app_config_repository.g.dart';
 

@@ -3,21 +3,21 @@ import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/meal_records/models/meal_record_model.dart';
-import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/meal_card.dart';
-import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/meal_month_calendar.dart';
-import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/meal_summary_card.dart';
-import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/meal_week_calendar.dart';
-import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/record_date_format.dart';
-import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/record_month_card.dart';
-import 'package:fit_connect_mobile/features/meal_records/providers/meal_records_provider.dart';
-import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
-import 'package:fit_connect_mobile/features/quick_record/presentation/meal_record_sheet.dart';
-import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_entry_button.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_record_model.dart';
+import 'package:pocket_buddy/features/meal_records/presentation/widgets/meal_card.dart';
+import 'package:pocket_buddy/features/meal_records/presentation/widgets/meal_month_calendar.dart';
+import 'package:pocket_buddy/features/meal_records/presentation/widgets/meal_summary_card.dart';
+import 'package:pocket_buddy/features/meal_records/presentation/widgets/meal_week_calendar.dart';
+import 'package:pocket_buddy/features/meal_records/presentation/widgets/record_date_format.dart';
+import 'package:pocket_buddy/features/meal_records/presentation/widgets/record_month_card.dart';
+import 'package:pocket_buddy/features/meal_records/providers/meal_records_provider.dart';
+import 'package:pocket_buddy/features/quick_record/models/record_drafts.dart';
+import 'package:pocket_buddy/features/quick_record/presentation/meal_record_sheet.dart';
+import 'package:pocket_buddy/features/quick_record/presentation/widgets/record_entry_button.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// 記録タブの「食事」。正本は `record-screens.js` の `MealsTab`。
 ///

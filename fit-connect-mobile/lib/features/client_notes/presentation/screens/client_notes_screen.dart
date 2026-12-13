@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/client_notes/models/client_note_model.dart';
-import 'package:fit_connect_mobile/features/client_notes/presentation/screens/client_note_detail_screen.dart';
-import 'package:fit_connect_mobile/features/client_notes/presentation/widgets/note_card.dart';
-import 'package:fit_connect_mobile/features/client_notes/providers/client_notes_provider.dart';
-import 'package:fit_connect_mobile/shared/utils/trainer_name.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_text_styles.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/client_notes/models/client_note_model.dart';
+import 'package:pocket_buddy/features/client_notes/presentation/screens/client_note_detail_screen.dart';
+import 'package:pocket_buddy/features/client_notes/presentation/widgets/note_card.dart';
+import 'package:pocket_buddy/features/client_notes/providers/client_notes_provider.dart';
+import 'package:pocket_buddy/shared/utils/trainer_name.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc_previews.dart';
 
 /// 記録タブの「ノート」サブタブの本文（トレーナーが共有したカルテの一覧）。
 ///

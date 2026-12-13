@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
+import 'package:pocket_buddy/features/quick_record/models/record_drafts.dart';
+import 'package:pocket_buddy/features/record_reminders/models/reminder_kind.dart';
 
 /// 絵文字（記号・絵文字のブロック）を含むか
 bool _hasEmoji(String text) => text.runes

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fit_connect_mobile/features/subscription/providers/ai_features_enabled_provider.dart';
+import 'package:pocket_buddy/features/subscription/providers/ai_features_enabled_provider.dart';
 
 void main() {
   test('aiFeaturesEnabledProvider exists and returns AsyncValue<bool>', () {

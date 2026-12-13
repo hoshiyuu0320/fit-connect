@@ -80,7 +80,7 @@ CREATE POLICY "clients_select_shared_notes" ON client_notes
 
 ```dart
 import 'package:json_annotation/json_annotation.dart';
-import 'package:fit_connect_mobile/shared/utils/date_time_converter.dart';
+import 'package:pocket_buddy/shared/utils/date_time_converter.dart';
 
 part 'client_note_model.g.dart';
 
@@ -149,8 +149,8 @@ class ClientNote {
 **参照パターン**: `lib/features/meal_records/data/meal_repository.dart`
 
 ```dart
-import 'package:fit_connect_mobile/features/client_notes/models/client_note_model.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/features/client_notes/models/client_note_model.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 
 class ClientNoteRepository {
   final _supabase = SupabaseService.client;
@@ -196,9 +196,9 @@ class ClientNoteRepository {
 
 ```dart
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:fit_connect_mobile/features/client_notes/models/client_note_model.dart';
-import 'package:fit_connect_mobile/features/client_notes/data/client_note_repository.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/client_notes/models/client_note_model.dart';
+import 'package:pocket_buddy/features/client_notes/data/client_note_repository.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
 
 part 'client_notes_provider.g.dart';
 

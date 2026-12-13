@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_text_styles.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc_previews.dart';
 
 /// 部品の見た目が、デザイン正本（`components.jsx` / `parts.js`）の値と一致していることを確かめる。
 /// 各テストの数値は正本のインラインスタイルからそのまま取っている。

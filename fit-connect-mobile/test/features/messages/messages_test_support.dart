@@ -6,16 +6,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/auth/models/trainer_model.dart';
-import 'package:fit_connect_mobile/features/auth/providers/auth_provider.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/messages/models/message_model.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/screens/message_screen.dart';
-import 'package:fit_connect_mobile/features/messages/providers/messages_provider.dart';
-import 'package:fit_connect_mobile/features/messages/providers/paginated_messages_state.dart';
-import 'package:fit_connect_mobile/features/subscription/providers/ai_features_enabled_provider.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/auth/models/trainer_model.dart';
+import 'package:pocket_buddy/features/auth/providers/auth_provider.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/messages/models/message_model.dart';
+import 'package:pocket_buddy/features/messages/presentation/screens/message_screen.dart';
+import 'package:pocket_buddy/features/messages/providers/messages_provider.dart';
+import 'package:pocket_buddy/features/messages/providers/paginated_messages_state.dart';
+import 'package:pocket_buddy/features/subscription/providers/ai_features_enabled_provider.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// メッセージ画面のテスト用の部品（ネットワークに出ない）。
 

@@ -4,11 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/auth/presentation/screens/login_screen.dart';
-import 'package:fit_connect_mobile/features/auth/presentation/screens/profile_setup_screen.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/auth/presentation/screens/login_screen.dart';
+import 'package:pocket_buddy/features/auth/presentation/screens/profile_setup_screen.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// 認証フローの入力画面（ログイン・プロフィール設定）。入力欄を自前の枠で二重に囲まないこと、
 /// ダークで選択・アバターの面が浮かないこと、文字拡大で崩れないことを確かめる。

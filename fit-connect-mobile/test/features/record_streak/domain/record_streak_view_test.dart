@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/features/record_streak/domain/record_streak_view.dart';
-import 'package:fit_connect_mobile/features/record_streak/models/record_streak_status.dart';
+import 'package:pocket_buddy/features/record_streak/domain/record_streak_view.dart';
+import 'package:pocket_buddy/features/record_streak/models/record_streak_status.dart';
 
 RecordStreakStatus _status({
   required bool recordedToday,

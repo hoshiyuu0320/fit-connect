@@ -2,9 +2,9 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestList, SupabaseClient;
 import 'package:timezone/timezone.dart' as tz;
 
-import 'package:fit_connect_mobile/features/record_reminders/domain/reminder_planner.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/features/record_reminders/domain/reminder_planner.dart';
+import 'package:pocket_buddy/features/record_reminders/models/reminder_kind.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 
 /// リマインダーの予約に要る「今日の記録」と「運動の予定日」を読む（設計 §3・§4.2）。
 ///

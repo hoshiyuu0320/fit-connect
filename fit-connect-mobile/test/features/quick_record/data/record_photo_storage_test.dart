@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/features/quick_record/data/record_photo_storage.dart';
-import 'package:fit_connect_mobile/services/storage_service.dart';
+import 'package:pocket_buddy/features/quick_record/data/record_photo_storage.dart';
+import 'package:pocket_buddy/services/storage_service.dart';
 
 /// SupabaseRecordPhotoStorage が、ログイン中のユーザーのフォルダで StorageService の関数を呼ぶかのテスト。
 /// 上げる・消す関数とユーザーの id を差し替える（Supabase には出ない）

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/features/meal_records/models/meal_estimation_result.dart';
-import 'package:fit_connect_mobile/features/meal_records/models/meal_record_model.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_estimation_result.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_record_model.dart';
 
 void main() {
   test('parses Edge Function response', () {

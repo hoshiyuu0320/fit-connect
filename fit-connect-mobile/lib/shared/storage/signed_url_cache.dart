@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
-import 'package:fit_connect_mobile/shared/storage/storage_value_resolver.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
+import 'package:pocket_buddy/shared/storage/storage_value_resolver.dart';
 
 /// Supabase Storage の署名 URL メモリキャッシュ。
 ///

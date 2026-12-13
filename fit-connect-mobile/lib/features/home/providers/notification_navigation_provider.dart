@@ -1,7 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
-import 'package:fit_connect_mobile/features/record_reminders/domain/reminder_planner.dart';
+import 'package:pocket_buddy/features/quick_record/models/record_drafts.dart';
+import 'package:pocket_buddy/features/record_reminders/domain/reminder_planner.dart';
 
 part 'notification_navigation_provider.g.dart';
 

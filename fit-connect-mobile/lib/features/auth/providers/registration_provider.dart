@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
-import 'package:fit_connect_mobile/services/storage_service.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
+import 'package:pocket_buddy/services/storage_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 part 'registration_provider.g.dart';

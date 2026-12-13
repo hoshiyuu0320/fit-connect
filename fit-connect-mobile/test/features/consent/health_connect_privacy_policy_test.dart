@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/features/consent/legal_links.dart';
+import 'package:pocket_buddy/features/consent/legal_links.dart';
 
 // Health Connect の権限画面で「プライバシーポリシー」を押すと、Android は
 // マニフェストで宣言した入り口（Android 13 以下は rationale の intent、

@@ -3,15 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/auth/models/trainer_model.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/client_notes/models/client_note_model.dart';
-import 'package:fit_connect_mobile/features/client_notes/presentation/screens/client_note_detail_screen.dart';
-import 'package:fit_connect_mobile/features/client_notes/presentation/screens/client_notes_screen.dart';
-import 'package:fit_connect_mobile/features/client_notes/presentation/widgets/note_card.dart';
-import 'package:fit_connect_mobile/features/client_notes/providers/client_notes_provider.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/auth/models/trainer_model.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/client_notes/models/client_note_model.dart';
+import 'package:pocket_buddy/features/client_notes/presentation/screens/client_note_detail_screen.dart';
+import 'package:pocket_buddy/features/client_notes/presentation/screens/client_notes_screen.dart';
+import 'package:pocket_buddy/features/client_notes/presentation/widgets/note_card.dart';
+import 'package:pocket_buddy/features/client_notes/providers/client_notes_provider.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// 記録タブの「ノート」サブタブ（ClientNotesScreen）の表示テスト
 /// （正本: record-screens.js `NotesTab`）。

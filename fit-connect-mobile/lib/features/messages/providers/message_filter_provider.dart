@@ -1,5 +1,5 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:fit_connect_mobile/features/messages/utils/message_filter.dart';
+import 'package:pocket_buddy/features/messages/utils/message_filter.dart';
 
 part 'message_filter_provider.g.dart';
 

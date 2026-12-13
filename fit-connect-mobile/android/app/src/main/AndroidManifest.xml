@@ -4,7 +4,7 @@
     <!-- 記録のリマインダー: 予約したローカル通知を端末の再起動後に戻すため（flutter_local_notifications） -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
-        android:label="fit_connect_mobile"
+        android:label="Pocket Buddy"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <meta-data

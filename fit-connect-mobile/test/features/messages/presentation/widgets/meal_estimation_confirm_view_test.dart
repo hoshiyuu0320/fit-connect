@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/meal_records/models/meal_estimation_result.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/form_card.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/meal_estimation_confirm_view.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_estimation_result.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/form_card.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/meal_estimation_confirm_view.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 const _estimation = MealEstimationResult(
   foods: [

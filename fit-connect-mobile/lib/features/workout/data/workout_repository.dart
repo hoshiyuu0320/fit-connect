@@ -1,7 +1,7 @@
-import 'package:fit_connect_mobile/services/supabase_service.dart';
-import 'package:fit_connect_mobile/features/workout/models/workout_assignment_model.dart';
-import 'package:fit_connect_mobile/features/workout/models/actual_set_model.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
+import 'package:pocket_buddy/features/workout/models/workout_assignment_model.dart';
+import 'package:pocket_buddy/features/workout/models/actual_set_model.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
 
 class WorkoutRepository {
   /// 指定日のアサインメントを取得

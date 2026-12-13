@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/structured_tag_form.dart';
-import 'package:fit_connect_mobile/features/subscription/providers/ai_features_enabled_provider.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/structured_tag_form.dart';
+import 'package:pocket_buddy/features/subscription/providers/ai_features_enabled_provider.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// 記録フォーム（体重・食事・運動）。正本 `MealForm` の作り（カード・見出し・区分・入力・「入力欄に入れる」）
 Future<void> _pump(

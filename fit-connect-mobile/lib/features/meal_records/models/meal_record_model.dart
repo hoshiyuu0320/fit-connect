@@ -1,6 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
-import 'package:fit_connect_mobile/shared/utils/date_time_converter.dart';
-import 'package:fit_connect_mobile/features/meal_records/models/meal_estimation_result.dart';
+import 'package:pocket_buddy/shared/utils/date_time_converter.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_estimation_result.dart';
 
 part 'meal_record_model.g.dart';
 

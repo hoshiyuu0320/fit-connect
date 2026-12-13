@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/health/presentation/screens/health_settings_screen.dart';
-import 'package:fit_connect_mobile/features/health/providers/health_provider.dart';
-import 'package:fit_connect_mobile/features/health/providers/health_sync_provider.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/health/presentation/screens/health_settings_screen.dart';
+import 'package:pocket_buddy/features/health/providers/health_provider.dart';
+import 'package:pocket_buddy/features/health/providers/health_sync_provider.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// ヘルスケア連携の設定画面の表示テスト。
 /// 設定の読み書きと同期は Provider を差し替え、SharedPreferences・HealthKit には触れない。

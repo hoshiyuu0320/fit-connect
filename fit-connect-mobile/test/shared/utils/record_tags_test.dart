@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/features/messages/utils/message_tag_parser.dart';
-import 'package:fit_connect_mobile/features/record_reminders/domain/reminder_planner.dart';
-import 'package:fit_connect_mobile/shared/utils/record_tags.dart';
+import 'package:pocket_buddy/features/messages/utils/message_tag_parser.dart';
+import 'package:pocket_buddy/features/record_reminders/domain/reminder_planner.dart';
+import 'package:pocket_buddy/shared/utils/record_tags.dart';
 
 void main() {
   group('serverRecordTagPattern（parse-message-tags の parseTagFromTags と同じ形）',

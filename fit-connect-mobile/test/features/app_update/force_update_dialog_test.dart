@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/app_update/data/app_config_repository.dart';
-import 'package:fit_connect_mobile/features/app_update/presentation/force_update_dialog.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/app_update/data/app_config_repository.dart';
+import 'package:pocket_buddy/features/app_update/presentation/force_update_dialog.dart';
 
 /// 強制アップデートのダイアログ。ダークで見出しのアイコンが読めること・文字拡大で崩れないことを確かめる。
 void main() {

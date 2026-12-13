@@ -1,4 +1,4 @@
-import 'package:fit_connect_mobile/features/records_overview/models/daily_nutrition_stat.dart';
+import 'package:pocket_buddy/features/records_overview/models/daily_nutrition_stat.dart';
 
 /// 摂取カロリーの棒グラフ 1 本（1 日、または 1 週間）
 class OverviewBar {

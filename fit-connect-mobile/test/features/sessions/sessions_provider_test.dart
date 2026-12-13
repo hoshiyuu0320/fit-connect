@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fit_connect_mobile/features/sessions/models/session_model.dart';
-import 'package:fit_connect_mobile/features/sessions/providers/sessions_provider.dart';
+import 'package:pocket_buddy/features/sessions/models/session_model.dart';
+import 'package:pocket_buddy/features/sessions/providers/sessions_provider.dart';
 
 /// テスト用のSessionModelを組み立てるヘルパー。
 /// ※ 日時のフィクスチャは必ず DateTime.now() 基準の相対値で作ること

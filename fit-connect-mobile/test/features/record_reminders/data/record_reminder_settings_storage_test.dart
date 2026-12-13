@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:fit_connect_mobile/features/record_reminders/data/record_reminder_settings_storage.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/record_reminder_settings.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
+import 'package:pocket_buddy/features/record_reminders/data/record_reminder_settings_storage.dart';
+import 'package:pocket_buddy/features/record_reminders/models/record_reminder_settings.dart';
+import 'package:pocket_buddy/features/record_reminders/models/reminder_kind.dart';
 
 const _userA = '11111111-1111-1111-1111-111111111111';
 const _userB = '22222222-2222-2222-2222-222222222222';

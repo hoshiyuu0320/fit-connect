@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/client_notes/models/client_note_model.dart';
-import 'package:fit_connect_mobile/features/client_notes/presentation/screens/client_note_detail_screen.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/client_notes/models/client_note_model.dart';
+import 'package:pocket_buddy/features/client_notes/presentation/screens/client_note_detail_screen.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// カルテ詳細画面の表示テスト（正本: more-screens.js `NoteDetailScreen`）。
 ///

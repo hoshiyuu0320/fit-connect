@@ -1,8 +1,8 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:fit_connect_mobile/features/weight_records/models/weight_record_model.dart';
-import 'package:fit_connect_mobile/features/weight_records/data/weight_repository.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
+import 'package:pocket_buddy/features/weight_records/models/weight_record_model.dart';
+import 'package:pocket_buddy/features/weight_records/data/weight_repository.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
 
 part 'weight_records_provider.g.dart';
 

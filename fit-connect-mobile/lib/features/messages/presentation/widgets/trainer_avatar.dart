@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'package:fit_connect_mobile/shared/storage/storage_buckets.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
-import 'package:fit_connect_mobile/shared/widgets/storage_image.dart';
+import 'package:pocket_buddy/shared/storage/storage_buckets.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/shared/widgets/storage_image.dart';
 
 /// トレーナーのアバター（円形）。
 ///

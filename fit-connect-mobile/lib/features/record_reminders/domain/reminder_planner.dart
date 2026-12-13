@@ -1,8 +1,8 @@
 import 'package:timezone/timezone.dart' as tz;
 
-import 'package:fit_connect_mobile/features/record_reminders/models/record_reminder_settings.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
-import 'package:fit_connect_mobile/shared/utils/record_tags.dart';
+import 'package:pocket_buddy/features/record_reminders/models/record_reminder_settings.dart';
+import 'package:pocket_buddy/features/record_reminders/models/reminder_kind.dart';
+import 'package:pocket_buddy/shared/utils/record_tags.dart';
 
 // 記録のリマインダーの予約内容を決める純関数（設計 §4・§4.1・§4.2・§9）。
 // Flutter・Supabase・FLN には依存しない。

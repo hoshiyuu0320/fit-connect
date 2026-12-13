@@ -1,4 +1,4 @@
-import 'package:fit_connect_mobile/features/messages/models/message_model.dart';
+import 'package:pocket_buddy/features/messages/models/message_model.dart';
 
 class PaginatedMessagesState {
   final List<Message> messages; // 時系列順（古→新）

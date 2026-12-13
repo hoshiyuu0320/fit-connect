@@ -1,7 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:fit_connect_mobile/features/sessions/models/session_model.dart';
-import 'package:fit_connect_mobile/features/sessions/data/session_repository.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/sessions/models/session_model.dart';
+import 'package:pocket_buddy/features/sessions/data/session_repository.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
 
 part 'sessions_provider.g.dart';
 

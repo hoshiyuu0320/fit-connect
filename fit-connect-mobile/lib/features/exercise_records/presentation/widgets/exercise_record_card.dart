@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:intl/intl.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/exercise_records/models/exercise_record_model.dart';
-import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/record_date_format.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/exercise_records/models/exercise_record_model.dart';
+import 'package:pocket_buddy/features/meal_records/presentation/widgets/record_date_format.dart';
 import 'exercise_entry_card.dart';
 import 'exercise_kind.dart';
 

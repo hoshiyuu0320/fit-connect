@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/shared/utils/health_source_name.dart';
+import 'package:pocket_buddy/shared/utils/health_source_name.dart';
 
 void main() {
   group('healthSourceName', () {

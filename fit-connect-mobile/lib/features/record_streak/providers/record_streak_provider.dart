@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Ref;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/record_streak/data/record_streak_repository.dart';
-import 'package:fit_connect_mobile/features/record_streak/domain/record_streak_view.dart';
-import 'package:fit_connect_mobile/features/record_streak/models/record_streak_status.dart';
-import 'package:fit_connect_mobile/features/sleep_records/data/sleep_date_utils.dart';
-import 'package:fit_connect_mobile/shared/utils/record_tags.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/record_streak/data/record_streak_repository.dart';
+import 'package:pocket_buddy/features/record_streak/domain/record_streak_view.dart';
+import 'package:pocket_buddy/features/record_streak/models/record_streak_status.dart';
+import 'package:pocket_buddy/features/sleep_records/data/sleep_date_utils.dart';
+import 'package:pocket_buddy/shared/utils/record_tags.dart';
 
 part 'record_streak_provider.g.dart';
 

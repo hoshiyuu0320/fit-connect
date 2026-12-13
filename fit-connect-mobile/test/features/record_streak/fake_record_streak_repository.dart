@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:fit_connect_mobile/features/record_streak/data/record_streak_repository.dart';
-import 'package:fit_connect_mobile/features/record_streak/models/record_streak_status.dart';
+import 'package:pocket_buddy/features/record_streak/data/record_streak_repository.dart';
+import 'package:pocket_buddy/features/record_streak/models/record_streak_status.dart';
 
 /// 取得した client id を記録し、client id ごとに決めた結果を返す RecordStreakRepository
 /// （Supabase には出ない）。

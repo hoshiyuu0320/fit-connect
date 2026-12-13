@@ -4,21 +4,21 @@ import 'package:flutter/foundation.dart' show debugPrint, listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Ref;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:fit_connect_mobile/features/auth/providers/auth_provider.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/exercise_records/models/exercise_record_model.dart';
-import 'package:fit_connect_mobile/features/exercise_records/providers/exercise_records_provider.dart';
-import 'package:fit_connect_mobile/features/meal_records/models/meal_record_model.dart';
-import 'package:fit_connect_mobile/features/meal_records/providers/meal_records_provider.dart';
-import 'package:fit_connect_mobile/features/messages/providers/message_sent_effects.dart';
-import 'package:fit_connect_mobile/features/messages/providers/messages_provider.dart';
-import 'package:fit_connect_mobile/features/quick_record/data/record_photo_storage.dart';
-import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
-import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
-import 'package:fit_connect_mobile/features/record_streak/providers/record_streak_provider.dart';
-import 'package:fit_connect_mobile/features/weight_records/models/weight_record_model.dart';
-import 'package:fit_connect_mobile/features/weight_records/providers/weight_records_provider.dart';
-import 'package:fit_connect_mobile/shared/data/record_write.dart';
+import 'package:pocket_buddy/features/auth/providers/auth_provider.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/exercise_records/models/exercise_record_model.dart';
+import 'package:pocket_buddy/features/exercise_records/providers/exercise_records_provider.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_record_model.dart';
+import 'package:pocket_buddy/features/meal_records/providers/meal_records_provider.dart';
+import 'package:pocket_buddy/features/messages/providers/message_sent_effects.dart';
+import 'package:pocket_buddy/features/messages/providers/messages_provider.dart';
+import 'package:pocket_buddy/features/quick_record/data/record_photo_storage.dart';
+import 'package:pocket_buddy/features/quick_record/models/record_drafts.dart';
+import 'package:pocket_buddy/features/record_reminders/services/record_reminder_sync.dart';
+import 'package:pocket_buddy/features/record_streak/providers/record_streak_provider.dart';
+import 'package:pocket_buddy/features/weight_records/models/weight_record_model.dart';
+import 'package:pocket_buddy/features/weight_records/providers/weight_records_provider.dart';
+import 'package:pocket_buddy/shared/data/record_write.dart';
 
 part 'record_write_service.g.dart';
 

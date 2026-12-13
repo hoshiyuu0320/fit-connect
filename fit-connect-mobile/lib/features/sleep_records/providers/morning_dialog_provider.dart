@@ -2,10 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/health/providers/health_provider.dart';
-import 'package:fit_connect_mobile/features/sleep_records/data/sleep_date_utils.dart';
-import 'package:fit_connect_mobile/features/sleep_records/providers/sleep_records_provider.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/health/providers/health_provider.dart';
+import 'package:pocket_buddy/features/sleep_records/data/sleep_date_utils.dart';
+import 'package:pocket_buddy/features/sleep_records/providers/sleep_records_provider.dart';
 
 part 'morning_dialog_provider.g.dart';
 

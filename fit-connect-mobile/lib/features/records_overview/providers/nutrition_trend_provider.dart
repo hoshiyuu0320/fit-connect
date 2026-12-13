@@ -1,11 +1,11 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:fit_connect_mobile/features/meal_records/models/meal_record_model.dart';
-import 'package:fit_connect_mobile/features/meal_records/providers/meal_records_provider.dart';
-import 'package:fit_connect_mobile/features/records_overview/models/daily_nutrition_stat.dart';
-import 'package:fit_connect_mobile/features/weight_records/models/weight_record_model.dart';
-import 'package:fit_connect_mobile/features/weight_records/providers/weight_records_provider.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_record_model.dart';
+import 'package:pocket_buddy/features/meal_records/providers/meal_records_provider.dart';
+import 'package:pocket_buddy/features/records_overview/models/daily_nutrition_stat.dart';
+import 'package:pocket_buddy/features/weight_records/models/weight_record_model.dart';
+import 'package:pocket_buddy/features/weight_records/providers/weight_records_provider.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
 
 part 'nutrition_trend_provider.g.dart';
 

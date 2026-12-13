@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Ref;
 
-import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
-import 'package:fit_connect_mobile/features/record_streak/providers/record_streak_provider.dart';
+import 'package:pocket_buddy/features/record_reminders/services/record_reminder_sync.dart';
+import 'package:pocket_buddy/features/record_streak/providers/record_streak_provider.dart';
 
 /// メッセージを送れたあとの処理（メッセージ画面の送信と、記録タブの「トレーナーにも送る」で共通）。
 ///

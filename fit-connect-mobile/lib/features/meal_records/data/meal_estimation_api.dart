@@ -1,6 +1,6 @@
 // lib/features/meal_records/data/meal_estimation_api.dart
-import 'package:fit_connect_mobile/features/meal_records/models/meal_estimation_result.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_estimation_result.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 

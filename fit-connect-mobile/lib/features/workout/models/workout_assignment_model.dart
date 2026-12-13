@@ -1,5 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
-import 'package:fit_connect_mobile/shared/utils/date_time_converter.dart';
+import 'package:pocket_buddy/shared/utils/date_time_converter.dart';
 import 'workout_assignment_exercise_model.dart';
 
 part 'workout_assignment_model.g.dart';

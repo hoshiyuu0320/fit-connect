@@ -1,4 +1,4 @@
-import 'package:fit_connect_mobile/features/record_streak/models/record_streak_status.dart';
+import 'package:pocket_buddy/features/record_streak/models/record_streak_status.dart';
 
 // 記録の連続をホームでどう見せるかを決める純関数（設計 §4・§6.1）。
 // Flutter・Supabase・時計には依存しない（「今日」は status.asOfDate）。

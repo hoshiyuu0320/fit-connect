@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/features/home/providers/notification_navigation_provider.dart';
-import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
+import 'package:pocket_buddy/features/home/providers/notification_navigation_provider.dart';
+import 'package:pocket_buddy/features/quick_record/models/record_drafts.dart';
 
 /// 通知を押したときの「開く先」の要求（notificationNavigationProvider）のテスト。
 void main() {

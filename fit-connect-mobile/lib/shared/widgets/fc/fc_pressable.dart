@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
 
 /// 押した瞬間に `scale(0.98)` へ縮むタップ領域（120ms ease）。
 ///

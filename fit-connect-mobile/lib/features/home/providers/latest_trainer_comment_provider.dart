@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fit_connect_mobile/features/auth/providers/auth_provider.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/messages/data/message_repository.dart';
-import 'package:fit_connect_mobile/features/messages/models/message_model.dart';
-import 'package:fit_connect_mobile/features/messages/models/tag_model.dart';
-import 'package:fit_connect_mobile/features/messages/providers/messages_provider.dart';
+import 'package:pocket_buddy/features/auth/providers/auth_provider.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/messages/data/message_repository.dart';
+import 'package:pocket_buddy/features/messages/models/message_model.dart';
+import 'package:pocket_buddy/features/messages/models/tag_model.dart';
+import 'package:pocket_buddy/features/messages/providers/messages_provider.dart';
 
 // ============================================
 // ホーム専用: 担当トレーナーの最新コメント

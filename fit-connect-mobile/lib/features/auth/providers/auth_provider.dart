@@ -4,12 +4,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide User;
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase show User;
-import 'package:fit_connect_mobile/features/auth/data/account_deletion_repository.dart';
-import 'package:fit_connect_mobile/features/home/providers/notification_navigation_provider.dart';
-import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
-import 'package:fit_connect_mobile/services/notification_service.dart';
-import 'package:fit_connect_mobile/shared/storage/signed_url_cache.dart';
+import 'package:pocket_buddy/features/auth/data/account_deletion_repository.dart';
+import 'package:pocket_buddy/features/home/providers/notification_navigation_provider.dart';
+import 'package:pocket_buddy/features/record_reminders/services/record_reminder_sync.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
+import 'package:pocket_buddy/services/notification_service.dart';
+import 'package:pocket_buddy/shared/storage/signed_url_cache.dart';
 
 part 'auth_provider.g.dart';
 

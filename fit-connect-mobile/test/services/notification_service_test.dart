@@ -3,8 +3,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-import 'package:fit_connect_mobile/services/notification_service.dart';
-import 'package:fit_connect_mobile/services/notification_tap_dispatcher.dart';
+import 'package:pocket_buddy/services/notification_service.dart';
+import 'package:pocket_buddy/services/notification_tap_dispatcher.dart';
 
 /// NotificationService のローカル通知の初期化と、通知タップの受け口のテスト。
 ///

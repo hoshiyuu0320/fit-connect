@@ -3,11 +3,11 @@ import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/consent/data/consent_repository.dart';
-import 'package:fit_connect_mobile/features/consent/legal_links.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/consent/data/consent_repository.dart';
+import 'package:pocket_buddy/features/consent/legal_links.dart';
 
 /// 同意ダイアログの route の名前。
 /// 通知を押したときに上に重なった画面を閉じる処理（MainScreen）が、このダイアログを見分けて残すのに使う

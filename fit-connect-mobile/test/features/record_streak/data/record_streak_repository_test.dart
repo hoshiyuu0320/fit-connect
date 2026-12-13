@@ -2,8 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException, SupabaseClient;
 
-import 'package:fit_connect_mobile/features/record_streak/data/record_streak_repository.dart';
-import 'package:fit_connect_mobile/features/record_streak/models/record_streak_status.dart';
+import 'package:pocket_buddy/features/record_streak/data/record_streak_repository.dart';
+import 'package:pocket_buddy/features/record_streak/models/record_streak_status.dart';
 
 import '../../../shared/fake_supabase_rest_server.dart';
 

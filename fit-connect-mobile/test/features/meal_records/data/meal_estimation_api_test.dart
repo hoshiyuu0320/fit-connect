@@ -1,4 +1,4 @@
-import 'package:fit_connect_mobile/features/meal_records/data/meal_estimation_api.dart';
+import 'package:pocket_buddy/features/meal_records/data/meal_estimation_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

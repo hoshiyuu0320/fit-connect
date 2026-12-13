@@ -5,14 +5,14 @@ import 'package:flutter/foundation.dart'
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/record_reminders/data/record_reminder_settings_storage.dart';
-import 'package:fit_connect_mobile/features/record_reminders/data/reminder_status_repository.dart';
-import 'package:fit_connect_mobile/features/record_reminders/domain/reminder_planner.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
-import 'package:fit_connect_mobile/features/record_reminders/services/reminder_notification_scheduler.dart';
-import 'package:fit_connect_mobile/services/notification_service.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/record_reminders/data/record_reminder_settings_storage.dart';
+import 'package:pocket_buddy/features/record_reminders/data/reminder_status_repository.dart';
+import 'package:pocket_buddy/features/record_reminders/domain/reminder_planner.dart';
+import 'package:pocket_buddy/features/record_reminders/models/reminder_kind.dart';
+import 'package:pocket_buddy/features/record_reminders/services/reminder_notification_scheduler.dart';
+import 'package:pocket_buddy/services/notification_service.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 
 part 'record_reminder_sync.g.dart';
 

@@ -1,5 +1,5 @@
-import 'package:fit_connect_mobile/features/client_notes/models/client_note_model.dart';
-import 'package:fit_connect_mobile/features/sessions/utils/session_formatting.dart';
+import 'package:pocket_buddy/features/client_notes/models/client_note_model.dart';
+import 'package:pocket_buddy/features/sessions/utils/session_formatting.dart';
 
 /// カルテ（ノート）画面の表示文字の整形。
 ///

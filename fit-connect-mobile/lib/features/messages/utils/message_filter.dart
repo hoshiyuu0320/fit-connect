@@ -1,4 +1,4 @@
-import 'package:fit_connect_mobile/features/messages/models/message_model.dart';
+import 'package:pocket_buddy/features/messages/models/message_model.dart';
 
 /// メッセージ一覧の表示フィルタ。
 /// 案Aでは all / recordsOnly のみ使用。chatOnly は将来の3タブ（案B）拡張用。

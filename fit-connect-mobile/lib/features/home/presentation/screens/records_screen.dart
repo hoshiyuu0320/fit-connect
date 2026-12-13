@@ -3,19 +3,19 @@ import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/features/client_notes/presentation/screens/client_notes_screen.dart';
-import 'package:fit_connect_mobile/features/exercise_records/presentation/screens/exercise_record_screen.dart';
-import 'package:fit_connect_mobile/features/health/providers/health_sync_provider.dart';
-import 'package:fit_connect_mobile/features/meal_records/presentation/screens/meal_record_screen.dart';
-import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
-import 'package:fit_connect_mobile/features/records_overview/presentation/screens/records_overview_screen.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/screens/sleep_record_screen.dart';
-import 'package:fit_connect_mobile/features/sleep_records/providers/sleep_records_provider.dart';
-import 'package:fit_connect_mobile/features/weight_records/presentation/screens/weight_record_screen.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/features/client_notes/presentation/screens/client_notes_screen.dart';
+import 'package:pocket_buddy/features/exercise_records/presentation/screens/exercise_record_screen.dart';
+import 'package:pocket_buddy/features/health/providers/health_sync_provider.dart';
+import 'package:pocket_buddy/features/meal_records/presentation/screens/meal_record_screen.dart';
+import 'package:pocket_buddy/features/quick_record/models/record_drafts.dart';
+import 'package:pocket_buddy/features/records_overview/presentation/screens/records_overview_screen.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/screens/sleep_record_screen.dart';
+import 'package:pocket_buddy/features/sleep_records/providers/sleep_records_provider.dart';
+import 'package:pocket_buddy/features/weight_records/presentation/screens/weight_record_screen.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc_previews.dart';
 
 /// 記録タブの枠（見出し「記録」＋ 6 つのサブタブ ＋ 睡眠の同期ボタン）。
 ///

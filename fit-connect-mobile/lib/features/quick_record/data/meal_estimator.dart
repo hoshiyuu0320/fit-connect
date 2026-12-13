@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Ref;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:fit_connect_mobile/features/meal_records/data/meal_estimation_api.dart';
-import 'package:fit_connect_mobile/features/meal_records/models/meal_estimation_result.dart';
-import 'package:fit_connect_mobile/features/meal_records/utils/meal_estimation_payload.dart';
+import 'package:pocket_buddy/features/meal_records/data/meal_estimation_api.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_estimation_result.dart';
+import 'package:pocket_buddy/features/meal_records/utils/meal_estimation_payload.dart';
 
 part 'meal_estimator.g.dart';
 

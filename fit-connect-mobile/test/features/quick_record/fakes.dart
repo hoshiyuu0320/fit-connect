@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:fit_connect_mobile/features/exercise_records/models/exercise_record_model.dart';
-import 'package:fit_connect_mobile/features/meal_records/models/meal_estimation_result.dart';
-import 'package:fit_connect_mobile/features/meal_records/models/meal_record_model.dart';
-import 'package:fit_connect_mobile/features/quick_record/data/meal_estimator.dart';
-import 'package:fit_connect_mobile/features/quick_record/data/record_photo_storage.dart';
-import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
-import 'package:fit_connect_mobile/features/quick_record/providers/record_write_service.dart';
-import 'package:fit_connect_mobile/features/weight_records/models/weight_record_model.dart';
+import 'package:pocket_buddy/features/exercise_records/models/exercise_record_model.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_estimation_result.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_record_model.dart';
+import 'package:pocket_buddy/features/quick_record/data/meal_estimator.dart';
+import 'package:pocket_buddy/features/quick_record/data/record_photo_storage.dart';
+import 'package:pocket_buddy/features/quick_record/models/record_drafts.dart';
+import 'package:pocket_buddy/features/quick_record/providers/record_write_service.dart';
+import 'package:pocket_buddy/features/weight_records/models/weight_record_model.dart';
 
 // 記録のシートの画面のテスト用の偽物（Supabase・ストレージ・Edge Function には出ない）。
 //

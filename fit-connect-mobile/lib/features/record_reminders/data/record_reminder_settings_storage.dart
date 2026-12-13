@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/record_reminder_settings.dart';
+import 'package:pocket_buddy/features/record_reminders/models/record_reminder_settings.dart';
 
 /// 記録のリマインダーの設定を端末（SharedPreferences）にアカウントごとに保存する。
 ///

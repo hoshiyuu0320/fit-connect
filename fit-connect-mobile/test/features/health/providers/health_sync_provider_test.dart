@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/features/health/providers/health_sync_provider.dart';
-import 'package:fit_connect_mobile/features/weight_records/models/weight_record_model.dart';
+import 'package:pocket_buddy/features/health/providers/health_sync_provider.dart';
+import 'package:pocket_buddy/features/weight_records/models/weight_record_model.dart';
 
 /// テスト用のWeightRecordを生成するヘルパー
 WeightRecord _makeRecord({

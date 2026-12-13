@@ -3,21 +3,21 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/features/health/presentation/screens/health_settings_screen.dart';
-import 'package:fit_connect_mobile/features/health/providers/health_provider.dart';
-import 'package:fit_connect_mobile/features/sleep_records/data/sleep_date_utils.dart';
-import 'package:fit_connect_mobile/features/sleep_records/models/sleep_record_model.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/utils/sleep_labels.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/widgets/sleep_empty_state.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/widgets/sleep_history_list_item.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/widgets/sleep_summary_card.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/widgets/sleep_sync_status.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/widgets/sleep_week_chart.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/widgets/wakeup_record_sheet.dart';
-import 'package:fit_connect_mobile/features/sleep_records/providers/sleep_records_provider.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/features/health/presentation/screens/health_settings_screen.dart';
+import 'package:pocket_buddy/features/health/providers/health_provider.dart';
+import 'package:pocket_buddy/features/sleep_records/data/sleep_date_utils.dart';
+import 'package:pocket_buddy/features/sleep_records/models/sleep_record_model.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/utils/sleep_labels.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/widgets/sleep_empty_state.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/widgets/sleep_history_list_item.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/widgets/sleep_summary_card.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/widgets/sleep_sync_status.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/widgets/sleep_week_chart.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/widgets/wakeup_record_sheet.dart';
+import 'package:pocket_buddy/features/sleep_records/providers/sleep_records_provider.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc_previews.dart';
 
 /// 記録タブの「睡眠」サブタブの本文。
 ///

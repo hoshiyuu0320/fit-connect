@@ -1,4 +1,4 @@
-import 'package:fit_connect_mobile/shared/storage/storage_value_resolver.dart';
+import 'package:pocket_buddy/shared/storage/storage_value_resolver.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
-import 'package:fit_connect_mobile/features/workout/data/workout_repository.dart';
-import 'package:fit_connect_mobile/features/workout/models/actual_set_model.dart';
-import 'package:fit_connect_mobile/features/workout/models/workout_assignment_model.dart';
-import 'package:fit_connect_mobile/features/workout/models/workout_screen_state.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
+import 'package:pocket_buddy/features/record_reminders/services/record_reminder_sync.dart';
+import 'package:pocket_buddy/features/workout/data/workout_repository.dart';
+import 'package:pocket_buddy/features/workout/models/actual_set_model.dart';
+import 'package:pocket_buddy/features/workout/models/workout_assignment_model.dart';
+import 'package:pocket_buddy/features/workout/models/workout_screen_state.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
 
 part 'workout_provider.g.dart';
 

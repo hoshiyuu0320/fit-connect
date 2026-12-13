@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/features/workout/models/workout_assignment_model.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/widgets/overdue_assignment_card.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/widgets/reschedule_date_picker.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/workout_format.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/features/workout/models/workout_assignment_model.dart';
+import 'package:pocket_buddy/features/workout/presentation/widgets/overdue_assignment_card.dart';
+import 'package:pocket_buddy/features/workout/presentation/widgets/reschedule_date_picker.dart';
+import 'package:pocket_buddy/features/workout/presentation/workout_format.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 import '../workout_test_helpers.dart';
 

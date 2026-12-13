@@ -1,6 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:fit_connect_mobile/features/health/data/health_repository.dart';
+import 'package:pocket_buddy/features/health/data/health_repository.dart';
 
 part 'health_provider.g.dart';
 

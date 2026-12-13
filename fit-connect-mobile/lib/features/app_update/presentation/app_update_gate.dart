@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fit_connect_mobile/features/app_update/presentation/force_update_dialog.dart';
-import 'package:fit_connect_mobile/features/app_update/providers/force_update_provider.dart';
+import 'package:pocket_buddy/features/app_update/presentation/force_update_dialog.dart';
+import 'package:pocket_buddy/features/app_update/providers/force_update_provider.dart';
 
 /// 起動時に app_config の最低サポートバージョンを確認し、
 /// 要更新なら強制アップデートダイアログを重ねるゲート Widget。

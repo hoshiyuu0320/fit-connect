@@ -6,9 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthRetryableFetchException, PostgrestException;
 
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/chat_input.dart';
-import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_write_feedback.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/chat_input.dart';
+import 'package:pocket_buddy/features/quick_record/presentation/widgets/record_write_feedback.dart';
 
 /// 記録のシートの書き込みの知らせ（失敗の文言・成功の文言・トースト）のテスト
 void main() {

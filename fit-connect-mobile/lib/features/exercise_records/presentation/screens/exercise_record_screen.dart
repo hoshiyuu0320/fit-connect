@@ -4,24 +4,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/exercise_records/models/exercise_record_model.dart';
-import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/completed_workout_card.dart';
-import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_kind.dart';
-import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_month_calendar.dart';
-import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_record_card.dart';
-import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_week_calendar.dart';
-import 'package:fit_connect_mobile/features/exercise_records/providers/exercise_records_provider.dart';
-import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/record_date_format.dart';
-import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
-import 'package:fit_connect_mobile/features/quick_record/presentation/exercise_record_sheet.dart';
-import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_entry_button.dart';
-import 'package:fit_connect_mobile/features/workout/models/workout_assignment_model.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/workout_completion_message.dart';
-import 'package:fit_connect_mobile/features/workout/providers/workout_provider.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/exercise_records/models/exercise_record_model.dart';
+import 'package:pocket_buddy/features/exercise_records/presentation/widgets/completed_workout_card.dart';
+import 'package:pocket_buddy/features/exercise_records/presentation/widgets/exercise_kind.dart';
+import 'package:pocket_buddy/features/exercise_records/presentation/widgets/exercise_month_calendar.dart';
+import 'package:pocket_buddy/features/exercise_records/presentation/widgets/exercise_record_card.dart';
+import 'package:pocket_buddy/features/exercise_records/presentation/widgets/exercise_week_calendar.dart';
+import 'package:pocket_buddy/features/exercise_records/providers/exercise_records_provider.dart';
+import 'package:pocket_buddy/features/meal_records/presentation/widgets/record_date_format.dart';
+import 'package:pocket_buddy/features/quick_record/models/record_drafts.dart';
+import 'package:pocket_buddy/features/quick_record/presentation/exercise_record_sheet.dart';
+import 'package:pocket_buddy/features/quick_record/presentation/widgets/record_entry_button.dart';
+import 'package:pocket_buddy/features/workout/models/workout_assignment_model.dart';
+import 'package:pocket_buddy/features/workout/presentation/workout_completion_message.dart';
+import 'package:pocket_buddy/features/workout/providers/workout_provider.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 // ============================================
 // 一覧の 1 件（運動の記録 / プランの完了）

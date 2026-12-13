@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
 
 /// 区切り線（1px / separator）。読み上げ対象外。
 ///

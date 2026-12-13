@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/shared/widgets/japanese_cupertino_localizations.dart';
+import 'package:pocket_buddy/shared/widgets/japanese_cupertino_localizations.dart';
 
 /// ホイールの文字と読み上げを日本語にする上書きのテスト
 void main() {
