@@ -827,7 +827,7 @@ class _VersionText extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.cardGap + 4),
       child: Text(
-        'FIT-CONNECT バージョン ${version ?? '-'}',
+        'Pocket Buddy バージョン ${version ?? '-'}',
         textAlign: TextAlign.center,
         style: AppTextStyles.caption(context),
       ),

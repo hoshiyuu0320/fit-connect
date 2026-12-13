@@ -87,7 +87,7 @@ class _ConsentDialogState extends ConsumerState<ConsentDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'FIT-CONNECTのご利用には、利用規約とプライバシーポリシーへの同意が必要です。以下のリンクから内容をご確認ください。',
+                'Pocket Buddyのご利用には、利用規約とプライバシーポリシーへの同意が必要です。以下のリンクから内容をご確認ください。',
                 style: TextStyle(
                   fontSize: 14,
                   height: 1.6,

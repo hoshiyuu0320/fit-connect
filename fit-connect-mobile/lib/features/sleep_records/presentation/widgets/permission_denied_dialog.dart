@@ -102,9 +102,9 @@ class PermissionDeniedDialog extends StatelessWidget {
       return 'お使いの端末のヘルスケア設定からアクセスを許可してください。';
     }
     if (Platform.isIOS) {
-      return '設定アプリの「ヘルスケア」→「データアクセスとデバイス」から FIT-CONNECT に睡眠データの読み取りを許可してください。';
+      return '設定アプリの「ヘルスケア」→「データアクセスとデバイス」から Pocket Buddy に睡眠データの読み取りを許可してください。';
     }
-    return 'Health Connect アプリから FIT-CONNECT に睡眠データの読み取りを許可してください。';
+    return 'Health Connect アプリから Pocket Buddy に睡眠データの読み取りを許可してください。';
   }
 
   Future<void> _openSettings() async {

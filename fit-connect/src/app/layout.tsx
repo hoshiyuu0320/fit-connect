@@ -8,16 +8,16 @@ import './globals.css';
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
   title: {
-    default: 'FIT-CONNECT | パーソナルトレーナーのための顧客管理ツール',
-    template: '%s | FIT-CONNECT',
+    default: 'Pocket Buddy Studio | パーソナルトレーナーのための顧客管理ツール',
+    template: '%s | Pocket Buddy Studio',
   },
   description: siteConfig.description,
   openGraph: {
-    siteName: 'FIT-CONNECT',
+    siteName: 'Pocket Buddy Studio',
     type: 'website',
     locale: 'ja_JP',
     url: '/',
-    title: 'FIT-CONNECT | パーソナルトレーナーのための顧客管理ツール',
+    title: 'Pocket Buddy Studio | パーソナルトレーナーのための顧客管理ツール',
     description: siteConfig.description,
   },
   twitter: {

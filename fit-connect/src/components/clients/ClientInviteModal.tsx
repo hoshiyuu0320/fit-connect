@@ -99,7 +99,7 @@ export default function ClientInviteModal({ open, onOpenChange, trainerId }: Cli
     const url = canvas.toDataURL('image/png')
     const link = document.createElement('a')
     link.href = url
-    link.download = 'fitconnect-invite.png'
+    link.download = 'pocket-buddy-invite.png'
     link.click()
   }
 

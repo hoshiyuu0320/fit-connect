@@ -52,7 +52,7 @@ class WelcomeScreen extends StatelessWidget {
 
                       // Title
                       Text(
-                        'FIT-CONNECT',
+                        'Pocket Buddy',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 32,

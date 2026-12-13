@@ -13,10 +13,10 @@ export function LandingHeader() {
           className="flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8A6] focus-visible:ring-offset-2"
         >
           <span className="w-8 h-8 bg-[#0F172A] rounded-md flex items-center justify-center text-[#14B8A6] font-bold text-[11px]">
-            FC
+            PB
           </span>
           <span className="font-bold text-[16px] text-[#0F172A] tracking-tight">
-            FitConnect
+            Pocket Buddy Studio
           </span>
         </Link>
 
