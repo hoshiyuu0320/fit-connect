@@ -91,6 +91,40 @@ void main() {
       expect(composed, '#体重 62.4kg 朝の計測。昨日より少し減りました');
     });
 
+    testWidgets('小数2桁・小数点で終わる体重は入れられない（記録のシートと同じ「小数1桁まで」）', (tester) async {
+      var composed = 0;
+      await _pump(
+          tester, WeightTagForm(onCompose: (_) => composed++, onClose: () {}));
+
+      for (final text in ['65.25', '65.']) {
+        await tester.enterText(find.widgetWithText(TextField, '65.5'), text);
+        await tester.pump();
+        await tester.tap(find.text('入力欄に入れる'));
+        expect(composed, 0, reason: text);
+        // 「入力欄に入る内容」は入れた値のまま（押せないので入らない）
+        expect(find.text('#体重 ${text}kg', findRichText: true), findsOneWidget);
+      }
+    });
+
+    testWidgets('整数の体重は小数点を付けずに入れる（65.0 → `#体重 65kg`）', (tester) async {
+      String? composed;
+      await _pump(tester,
+          WeightTagForm(onCompose: (t) => composed = t, onClose: () {}));
+
+      await tester.enterText(find.widgetWithText(TextField, '65.5'), '65.0');
+      await tester.pump();
+      // 「入力欄に入る内容」も入れる文字列と同じ
+      expect(find.text('#体重 65kg', findRichText: true), findsOneWidget);
+
+      await tester.tap(find.text('入力欄に入れる'));
+      expect(composed, '#体重 65kg');
+    });
+
+    testWidgets('体重が空なら「入力欄に入る内容」は `#体重 --kg`', (tester) async {
+      await _pump(tester, WeightTagForm(onCompose: (_) {}, onClose: () {}));
+      expect(find.text('#体重 --kg', findRichText: true), findsOneWidget);
+    });
+
     testWidgets('「入力欄に入る内容」のタグは accent、本文は textPrimary', (tester) async {
       await _pump(
         tester,
@@ -152,6 +186,25 @@ void main() {
 
       await tester.tap(find.text('入力欄に入れる'));
       expect(composed, '#食事:昼食 鶏むね肉のグリル定食');
+    });
+
+    testWidgets('区分ごとのタグ（朝食・昼食・夕食・間食）。内容が空の「入力欄に入る内容」は `--`', (tester) async {
+      String? composed;
+      await _pump(
+        tester,
+        // 写真があれば内容が空でも入れられる
+        MealTagForm(
+            onCompose: (t) => composed = t, onClose: () {}, hasImages: true),
+      );
+
+      for (final label in ['朝食', '昼食', '夕食', '間食']) {
+        await tester.tap(find.text(label));
+        await tester.pump();
+        expect(find.text('#食事:$label --', findRichText: true), findsOneWidget);
+
+        await tester.tap(find.text('入力欄に入れる'));
+        expect(composed, '#食事:$label');
+      }
     });
 
     testWidgets('推定が使えないプランでは推定ボックスを出さない', (tester) async {
@@ -244,6 +297,54 @@ void main() {
 
       await tester.tap(find.text('入力欄に入れる'));
       expect(composed, '#運動:有酸素 ランニング 30分 250kcal');
+    });
+
+    testWidgets('種類の既定は筋トレ。時間・消費カロリーは空なら付けない', (tester) async {
+      String? composed;
+      await _pump(tester,
+          ExerciseTagForm(onCompose: (t) => composed = t, onClose: () {}));
+
+      await tester.enterText(
+          find.widgetWithText(TextField, '運動内容やコメントを入力'), 'スクワット');
+      await tester.pump();
+      expect(find.text('#運動:筋トレ スクワット', findRichText: true), findsOneWidget);
+
+      await tester.tap(find.text('入力欄に入れる'));
+      expect(composed, '#運動:筋トレ スクワット');
+    });
+
+    testWidgets('時間・消費カロリーは 1 以上の整数だけ付ける（先頭の 0 は除き、0 は付けない）', (tester) async {
+      String? composed;
+      await _pump(tester,
+          ExerciseTagForm(onCompose: (t) => composed = t, onClose: () {}));
+
+      await tester.enterText(
+          find.widgetWithText(TextField, '運動内容やコメントを入力'), 'スクワット');
+      await tester.enterText(find.widgetWithText(TextField, '30'), '030');
+      await tester.enterText(find.widgetWithText(TextField, '150'), '0');
+      await tester.pump();
+      expect(
+          find.text('#運動:筋トレ スクワット 30分', findRichText: true), findsOneWidget);
+
+      await tester.tap(find.text('入力欄に入れる'));
+      expect(composed, '#運動:筋トレ スクワット 30分');
+    });
+
+    testWidgets('内容が空なら「入力欄に入る内容」は種類のタグと `--`（写真があれば時間付きで入れられる）',
+        (tester) async {
+      String? composed;
+      await _pump(
+        tester,
+        ExerciseTagForm(
+            onCompose: (t) => composed = t, onClose: () {}, hasImages: true),
+      );
+
+      await tester.enterText(find.widgetWithText(TextField, '30'), '30');
+      await tester.pump();
+      expect(find.text('#運動:筋トレ --', findRichText: true), findsOneWidget);
+
+      await tester.tap(find.text('入力欄に入れる'));
+      expect(composed, '#運動:筋トレ 30分');
     });
 
     testWidgets('文字 1.35 では時間とカロリーを縦に積む（はみ出さない）', (tester) async {

@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:fit_connect_mobile/core/theme/app_colors.dart';
@@ -10,6 +9,7 @@ import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
 import 'package:fit_connect_mobile/features/record_reminders/models/record_reminder_settings.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
+import 'package:fit_connect_mobile/shared/widgets/japanese_cupertino_localizations.dart';
 
 /// 記録のリマインダーの時刻を選ぶボトムシートを開く（設計 §8）。
 ///
@@ -160,7 +160,8 @@ class _ReminderTimeWheel extends StatelessWidget {
 
     return Localizations.override(
       context: context,
-      delegates: const [_JapaneseTimeWheelLocalizations.delegate],
+      // 時・分の読み上げを日本語に（「20時」「30分」）
+      delegates: const [JapaneseCupertinoLocalizations.delegate],
       child: CupertinoTheme(
         data: cupertino.copyWith(
           textTheme: cupertino.textTheme.copyWith(
@@ -183,38 +184,6 @@ class _ReminderTimeWheel extends StatelessWidget {
       ),
     );
   }
-}
-
-/// ホイールの読み上げを日本語にする（「20時」「30分」）。
-/// MaterialApp にローカライズの設定が無く、既定（英語）のままだと「20 o'clock」「30 minutes」と読まれる
-class _JapaneseTimeWheelLocalizations extends DefaultCupertinoLocalizations {
-  const _JapaneseTimeWheelLocalizations();
-
-  static const LocalizationsDelegate<CupertinoLocalizations> delegate =
-      _JapaneseTimeWheelLocalizationsDelegate();
-
-  @override
-  String datePickerHourSemanticsLabel(int hour) => '$hour時';
-
-  @override
-  String datePickerMinuteSemanticsLabel(int minute) => '$minute分';
-}
-
-class _JapaneseTimeWheelLocalizationsDelegate
-    extends LocalizationsDelegate<CupertinoLocalizations> {
-  const _JapaneseTimeWheelLocalizationsDelegate();
-
-  @override
-  bool isSupported(Locale locale) => true;
-
-  @override
-  Future<CupertinoLocalizations> load(Locale locale) =>
-      SynchronousFuture<CupertinoLocalizations>(
-        const _JapaneseTimeWheelLocalizations(),
-      );
-
-  @override
-  bool shouldReload(_JapaneseTimeWheelLocalizationsDelegate old) => false;
 }
 
 // ============================================

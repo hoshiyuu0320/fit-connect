@@ -86,6 +86,20 @@ String exerciseTypeLabel(String exerciseType) {
   }
 }
 
+/// 運動の記録のフォーム（チャットの記録フォーム・記録タブの記録のシート）で選べる種類（この並び）。
+/// 選択肢の名前と、メッセージで送るタグの名前（`#運動:筋トレ`）は [exerciseFormLabel]
+const List<String> exerciseFormTypes = ['strength_training', 'cardio'];
+
+/// 運動の記録のフォームでの種類の名前（選択肢の名前と、送るタグ `#運動:<名前>` の名前）。
+///
+/// [exerciseFormTypes] の 2 つは系統の名前（[ExerciseKindX.label]。筋トレ / 有酸素）。
+/// parse-message-tags は「筋トレ」を strength_training、「有酸素」を cardio として記録する。
+/// ほかの種類（記録のシートの編集で、メッセージから入った種類を選んだまま出すとき）は [exerciseTypeLabel]
+String exerciseFormLabel(String exerciseType) =>
+    exerciseFormTypes.contains(exerciseType)
+        ? exerciseKindOf(exerciseType).label
+        : exerciseTypeLabel(exerciseType);
+
 /// 種目まで決まっている種類か（ランニングなど）。
 /// `strength_training` / `cardio` / `other` は「大まかな種類」で、題名は記録のメモを使う
 bool exerciseTypeIsSpecific(String exerciseType) =>

@@ -357,6 +357,13 @@ The app supports creating records (weight, meal, exercise) from messages:
 - Create corresponding records in database
 - Link back to original message via `message_id`
 
+### Direct Records（記録タブからの直接記録、フェーズ10.2）
+
+- 記録タブの体重・食事・運動は、各タブの「〜を記録」からボトムシート（`lib/features/quick_record/`）で記録の表へ直接書く（`source='manual'`、`message_id` なし）
+- 書き込みは `lib/shared/data/record_write.dart`（端末で決めた id・20 秒で時間切れ・主キーの重複〈23505〉は読み直して成功に・直せる列だけの更新）。DB 側のガードは 5.14（顧客が足せる行・直せる列・日時の範囲）
+- 「トレーナーにも送る」をオンにしたときだけ、今までどおりタグ付きのメッセージで送る（サーバーが記録を作る。直接は書かない）
+- 手入力の行だけ編集・削除できる。メッセージ・ヘルスケアからの行は読むだけ
+
 ### Goal Achievement Logic
 
 Weight records automatically check for goal achievement:

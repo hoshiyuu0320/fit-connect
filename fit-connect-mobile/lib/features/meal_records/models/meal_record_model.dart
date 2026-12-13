@@ -24,6 +24,10 @@ class MealRecord {
   final bool estimatedByAi;
   @JsonKey(name: 'ai_foods')
   final List<EstimatedFood>? aiFoods;
+
+  /// AI の推定の入力経路（'text' | 'photo' | 'screenshot:<アプリ名>'）。推定していない記録は null
+  @JsonKey(name: 'ai_source')
+  final String? aiSource;
   @DateTimeConverter()
   @JsonKey(name: 'recorded_at')
   final DateTime recordedAt;
@@ -49,6 +53,7 @@ class MealRecord {
     this.carbsG,
     this.estimatedByAi = false,
     this.aiFoods,
+    this.aiSource,
     required this.recordedAt,
     required this.source,
     this.messageId,
@@ -72,6 +77,7 @@ class MealRecord {
     double? carbsG,
     bool? estimatedByAi,
     List<EstimatedFood>? aiFoods,
+    String? aiSource,
     DateTime? recordedAt,
     String? source,
     String? messageId,
@@ -90,6 +96,7 @@ class MealRecord {
       carbsG: carbsG ?? this.carbsG,
       estimatedByAi: estimatedByAi ?? this.estimatedByAi,
       aiFoods: aiFoods ?? this.aiFoods,
+      aiSource: aiSource ?? this.aiSource,
       recordedAt: recordedAt ?? this.recordedAt,
       source: source ?? this.source,
       messageId: messageId ?? this.messageId,

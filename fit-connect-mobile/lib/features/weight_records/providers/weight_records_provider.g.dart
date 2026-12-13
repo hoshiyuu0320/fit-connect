@@ -211,7 +211,7 @@ class _WeightStatsProviderElement
   PeriodFilter get period => (origin as WeightStatsProvider).period;
 }
 
-String _$weightRecordsHash() => r'53231f7a1e9dcaa6f32b15db3b4e2371c2a30732';
+String _$weightRecordsHash() => r'84308ef8fb5593349e10a8b7bf827b60055cabe2';
 
 abstract class _$WeightRecords
     extends BuildlessAutoDisposeAsyncNotifier<List<WeightRecord>> {

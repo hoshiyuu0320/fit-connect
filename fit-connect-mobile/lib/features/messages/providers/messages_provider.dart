@@ -2,11 +2,10 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:fit_connect_mobile/features/messages/models/message_model.dart';
 import 'package:fit_connect_mobile/features/messages/data/message_repository.dart';
+import 'package:fit_connect_mobile/features/messages/providers/message_sent_effects.dart';
 import 'package:fit_connect_mobile/features/messages/providers/paginated_messages_state.dart';
 import 'package:fit_connect_mobile/features/auth/providers/auth_provider.dart';
 import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
-import 'package:fit_connect_mobile/features/record_streak/providers/record_streak_provider.dart';
 
 part 'messages_provider.g.dart';
 
@@ -157,14 +156,13 @@ class PaginatedMessages extends _$PaginatedMessages {
     // 同じメッセージで 2 回目に送れた（送り直しで既存の行が返った）ときは、もう動かさない
     if (!_handledSentIds.add(sentMessage.id)) return;
 
-    // 記録のリマインダー: 送ったタグから今日記録した項目を推定し、今日の分を止める（待たない）
-    ref.read(recordReminderSyncProvider).onMessageSent(tags ?? const []);
-    // 記録の連続: 記録になるタグなら、記録の作成を待たずに今日を記録済みとして見せる（送ってから 60 秒だけ）。
+    // 記録のリマインダー・記録の連続の先取り（記録タブの「トレーナーにも送る」と共通）。
     // 日付はサーバーが付けた送信時刻（messages.created_at）で決める
-    ref.read(recordStreakTagOverlayProvider.notifier).onMessageSent(
-          tags ?? const [],
-          createdAt: sentMessage.createdAt,
-        );
+    runMessageSentEffects(
+      ref,
+      tags: tags ?? const [],
+      createdAt: sentMessage.createdAt,
+    );
   }
 
   /// [messages] に [message] を入れた一覧。同じ id の行があればその位置で置き換え、無ければ末尾に足す

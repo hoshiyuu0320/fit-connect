@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
 import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
 
 /// 絵文字（記号・絵文字のブロック）を含むか
@@ -49,12 +50,17 @@ void main() {
       );
     });
 
-    test('押したときのタグは末尾の空白込み。運動はプラン画面なので null', () {
-      expect(ReminderKind.weight.messageDraft, '#体重 ');
-      expect(ReminderKind.breakfast.messageDraft, '#食事:朝食 ');
-      expect(ReminderKind.lunch.messageDraft, '#食事:昼食 ');
-      expect(ReminderKind.dinner.messageDraft, '#食事:夕食 ');
-      expect(ReminderKind.workout.messageDraft, isNull);
+    test('押したときに開く記録のシートと食事の区分。運動はプラン画面なので null', () {
+      expect(
+        ReminderKind.values.map((k) => (k.recordSheetKind, k.mealType)),
+        [
+          (RecordKind.weight, null),
+          (RecordKind.meal, 'breakfast'),
+          (RecordKind.meal, 'lunch'),
+          (RecordKind.meal, 'dinner'),
+          (null, null),
+        ],
+      );
     });
 
     test('通知のタイトルと本文（§5）', () {

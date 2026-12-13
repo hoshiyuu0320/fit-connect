@@ -10,6 +10,9 @@ import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
 import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
 import 'package:fit_connect_mobile/features/auth/models/client_model.dart';
 import 'package:fit_connect_mobile/features/goals/providers/goal_provider.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/weight_record_sheet.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_entry_button.dart';
 import 'package:fit_connect_mobile/features/weight_records/models/weight_record_model.dart';
 import 'package:fit_connect_mobile/features/weight_records/presentation/widgets/weight_format.dart';
 import 'package:fit_connect_mobile/features/weight_records/providers/weight_records_provider.dart';
@@ -19,16 +22,17 @@ import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
 
 /// 記録画面「体重」タブ本体。
 ///
+/// 上に「体重を記録」（記録のシートを開く）、その下に期間の切り替え。
 /// 現在 / 目標 / 目標まで、開始時・前回からの差、期間の平均・最高・最低・変動幅、推移のグラフ、
 /// 最近の記録を並べる。**達成率（％）や進捗バーは出さない**（「目標まで X kg」に置き換え）。
-/// 増減の符号で色分けしない。体重の記録はメッセージ（#体重）やヘルスケア連携から入るので、
-/// この画面から追加・編集・削除する操作は元から無い。
+/// 増減の符号で色分けしない。
+///
+/// 体重の記録は、このタブの記録のシート（直接記録）・メッセージ（#体重）・ヘルスケア連携から入る。
+/// 最近の記録のうち、直接記録した行（`source == 'manual'`）だけを押せ、押すと編集のシート
+/// （値・ひとこと・日時を直す・削除する）が開く。メッセージ・ヘルスケアから入った行は押せない
+/// （「メッセージから」「ヘルスケアから」と小さく出す）。
 class WeightRecordScreen extends ConsumerStatefulWidget {
-  /// 記録がまだ無いときの「メッセージから記録する」を押したとき（メッセージタブへ移る）。
-  /// null なら入口は出さず、文言だけ
-  final VoidCallback? onOpenMessages;
-
-  const WeightRecordScreen({super.key, this.onOpenMessages});
+  const WeightRecordScreen({super.key});
 
   @override
   ConsumerState<WeightRecordScreen> createState() => _WeightRecordScreenState();
@@ -36,6 +40,13 @@ class WeightRecordScreen extends ConsumerStatefulWidget {
 
 class _WeightRecordScreenState extends ConsumerState<WeightRecordScreen> {
   PeriodFilter _selectedPeriod = PeriodFilter.week;
+
+  /// 体重の記録のシート（作成）を開く。保存のあとの読み直しは service が行う
+  void _openCreateSheet() => showWeightRecordSheet(context);
+
+  /// 直接記録した [record] の編集のシートを開く
+  void _openEditSheet(WeightRecord record) =>
+      showWeightRecordSheet(context, editing: record);
 
   @override
   Widget build(BuildContext context) {
@@ -48,13 +59,15 @@ class _WeightRecordScreenState extends ConsumerState<WeightRecordScreen> {
     return _WeightScrollView(
       period: _selectedPeriod,
       onPeriodChanged: (p) => setState(() => _selectedPeriod = p),
+      onAddRecord: _openCreateSheet,
       child: _WeightContent(
         period: _selectedPeriod,
         recordsAsync: recordsAsync,
         latestAsync: latestAsync,
         goalAsync: goalAsync,
         now: DateTime.now(),
-        onOpenMessages: widget.onOpenMessages,
+        onAddRecord: _openCreateSheet,
+        onEditRecord: _openEditSheet,
         // 失敗したカードだけを読み直す
         onRetryRecords: () =>
             ref.invalidate(weightRecordsProvider(period: _selectedPeriod)),
@@ -67,18 +80,22 @@ class _WeightRecordScreenState extends ConsumerState<WeightRecordScreen> {
   }
 }
 
-/// 期間セグメント ＋ 本文を縦に並べるスクロール領域。
+/// 「体重を記録」＋ 期間セグメント ＋ 本文を縦に並べるスクロール領域。
 ///
 /// 左右の余白は自分で持つ。下はナビぶん（`MediaQuery.padding.bottom`）を空ける。
 class _WeightScrollView extends StatelessWidget {
   const _WeightScrollView({
     required this.period,
     required this.onPeriodChanged,
+    required this.onAddRecord,
     required this.child,
   });
 
   final PeriodFilter period;
   final ValueChanged<PeriodFilter> onPeriodChanged;
+
+  /// 「体重を記録」を押したとき（記録のシートを開く）
+  final VoidCallback onAddRecord;
   final Widget child;
 
   /// 選べる期間（今日は除く。今週 / 今月 / 3ヶ月 / 全期間）
@@ -96,6 +113,8 @@ class _WeightScrollView extends StatelessWidget {
         MediaQuery.paddingOf(context).bottom,
       ),
       children: [
+        RecordEntryButton(kind: RecordKind.weight, onPressed: onAddRecord),
+        const SizedBox(height: AppSpacing.cardGap),
         Semantics(
           container: true,
           explicitChildNodes: true,
@@ -135,7 +154,8 @@ class _WeightContent extends StatelessWidget {
     required this.latestAsync,
     required this.goalAsync,
     required this.now,
-    this.onOpenMessages,
+    this.onAddRecord,
+    this.onEditRecord,
     this.onRetryRecords,
     this.onRetryProfile,
   });
@@ -150,8 +170,11 @@ class _WeightContent extends StatelessWidget {
   final AsyncValue<Client?> goalAsync;
   final DateTime now;
 
-  /// 記録がまだ無いときの「メッセージから記録する」。null なら出さない
-  final VoidCallback? onOpenMessages;
+  /// 記録がまだ無いときの「記録する」（記録のシートを開く）。null なら出さない
+  final VoidCallback? onAddRecord;
+
+  /// 最近の記録の、直接記録した行を押したとき（編集のシートを開く）。null なら行を押せない
+  final ValueChanged<WeightRecord>? onEditRecord;
 
   /// 期間の記録の「再試行」
   final VoidCallback? onRetryRecords;
@@ -190,10 +213,10 @@ class _WeightContent extends StatelessWidget {
         records.isEmpty) {
       return FcStateMessage.empty(
         title: 'まだ記録がありません',
-        message: '体重を記録すると、ここに推移が表示されます。メッセージ画面で「#体重 62.4kg」のように送ると記録できます。',
-        actionLabel: onOpenMessages == null ? null : 'メッセージから記録する',
-        actionIcon: LucideIcons.messageCircle,
-        onAction: onOpenMessages,
+        message: '体重を記録すると、ここに推移が表示されます。',
+        actionLabel: onAddRecord == null ? null : '記録する',
+        actionIcon: LucideIcons.plus,
+        onAction: onAddRecord,
       );
     }
 
@@ -244,7 +267,7 @@ class _WeightContent extends StatelessWidget {
         if (records != null && records.isNotEmpty) ...[
           const FcSectionTitle('最近の記録'),
           const SizedBox(height: AppSpacing.cardGap),
-          _RecentRecords(records: records),
+          _RecentRecords(records: records, onEdit: onEditRecord),
         ],
       ],
     );
@@ -572,39 +595,72 @@ class _TrendCard extends StatelessWidget {
   }
 }
 
-/// 最近の記録（最大 10 件）。行 = 日時 ＋ 記録の出どころ / 右に値
+/// 最近の記録（最大 10 件）。行 = 日時 ＋ 記録の出どころ・ひとこと / 右に値。
+///
+/// 直接記録した行（`source == 'manual'`）だけ押せる（右に矢印。押すと [onEdit]）。読み上げは
+/// 「12月5日（金）7:30、61.1 kg、ひとこと。編集する」。メッセージ・ヘルスケアから入った行は押せず、
+/// 出どころ（「メッセージから」「ヘルスケアから」）を小さく出す。直接記録の行には出どころを出さない
 class _RecentRecords extends StatelessWidget {
-  const _RecentRecords({required this.records});
+  const _RecentRecords({required this.records, this.onEdit});
 
   final List<WeightRecord> records;
 
+  /// 直接記録した行を押したとき。null なら行を押せない
+  final ValueChanged<WeightRecord>? onEdit;
+
+  /// 出どころの小さなラベル（直接記録 `manual` は出さない）
   static String? _sourceLabel(String source) {
     switch (source) {
       case 'message':
         return 'メッセージから';
       case 'healthkit':
         return 'ヘルスケアから';
-      case 'manual':
-        return '手入力';
       default:
         return null;
     }
   }
 
+  static String? _note(WeightRecord record) {
+    final note = record.notes?.trim();
+    return note == null || note.isEmpty ? null : note;
+  }
+
+  /// 押せる行の読み上げ（日時・値・ひとこと・押すと編集できること）
+  static String _editLabel(WeightRecord record) {
+    final note = _note(record);
+    final parts = [
+      formatJpDateTime(record.recordedAt),
+      '${formatKg(record.weight)} kg',
+      if (note != null) note,
+    ].join('、');
+    return '$parts。編集する';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final onEdit = this.onEdit;
     return FcRowsCard(
       children: [
         for (final record in records.take(10))
-          FcListRow(
-            density: FcRowDensity.record,
-            title: formatJpDateTime(record.recordedAt),
-            caption: [
-              _sourceLabel(record.source),
-              if (record.notes != null && record.notes!.isNotEmpty) record.notes,
-            ].whereType<String>().join(' · ').nullIfEmpty,
-            trailing: FcRowValue.text('${formatKg(record.weight)} kg'),
-          ),
+          if (record.source == 'manual' && onEdit != null)
+            FcListRow(
+              density: FcRowDensity.record,
+              title: formatJpDateTime(record.recordedAt),
+              caption: _note(record),
+              trailing: FcRowValue.text('${formatKg(record.weight)} kg'),
+              onTap: () => onEdit(record),
+              semanticLabel: _editLabel(record),
+            )
+          else
+            FcListRow(
+              density: FcRowDensity.record,
+              title: formatJpDateTime(record.recordedAt),
+              caption: [
+                _sourceLabel(record.source),
+                _note(record),
+              ].whereType<String>().join(' · ').nullIfEmpty,
+              trailing: FcRowValue.text('${formatKg(record.weight)} kg'),
+            ),
       ],
     );
   }
@@ -690,23 +746,25 @@ class _StatSkeleton extends StatelessWidget {
 // Previews
 // ---------------------------------------------------------------------------
 
-/// 正本 `record-screens.js` のサンプル（9/13 時点・今月）
+/// 正本 `record-screens.js` のサンプル（9/13 時点・今月）。
+/// 直接記録（manual。押せて右に矢印）・メッセージ・ヘルスケアの行を混ぜる
 List<WeightRecord> _sampleRecords() {
-  const rows = <(int, int, int, double, String)>[
-    (13, 7, 30, 62.4, 'message'),
-    (11, 7, 25, 62.3, 'message'),
-    (9, 7, 40, 62.2, 'message'),
-    (7, 7, 35, 62.1, 'message'),
-    (5, 7, 30, 61.7, 'healthkit'),
-    (3, 7, 20, 61.8, 'message'),
-    (1, 7, 15, 61.6, 'message'),
+  const rows = <(int, int, int, double, String, String?)>[
+    (13, 7, 30, 62.4, 'manual', '朝イチ'),
+    (11, 7, 25, 62.3, 'message', null),
+    (9, 7, 40, 62.2, 'manual', null),
+    (7, 7, 35, 62.1, 'message', null),
+    (5, 7, 30, 61.7, 'healthkit', null),
+    (3, 7, 20, 61.8, 'message', null),
+    (1, 7, 15, 61.6, 'message', null),
   ];
   return [
-    for (final (day, hour, minute, weight, source) in rows)
+    for (final (day, hour, minute, weight, source, note) in rows)
       WeightRecord(
         id: 'sample-$day',
         clientId: 'client-1',
         weight: weight,
+        notes: note,
         recordedAt: DateTime(2026, 9, day, hour, minute),
         source: source,
         createdAt: DateTime(2026, 9, day, hour, minute),
@@ -759,13 +817,15 @@ class _PreviewWeight extends StatelessWidget {
         child: _WeightScrollView(
           period: PeriodFilter.month,
           onPeriodChanged: (_) {},
+          onAddRecord: () {},
           child: _WeightContent(
             period: PeriodFilter.month,
             recordsAsync: recordsAsync,
             latestAsync: latestAsync,
             goalAsync: goalAsync,
             now: DateTime(2026, 9, 13),
-            onOpenMessages: empty ? () {} : null,
+            onAddRecord: () {},
+            onEditRecord: (_) {},
             onRetryRecords: () {},
             onRetryProfile: () {},
           ),

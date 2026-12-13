@@ -13,6 +13,7 @@ import 'package:fit_connect_mobile/features/messages/presentation/widgets/reply_
 import 'package:fit_connect_mobile/features/messages/presentation/widgets/quick_action_bar.dart';
 import 'package:fit_connect_mobile/features/messages/presentation/widgets/structured_tag_form.dart';
 import 'package:fit_connect_mobile/features/meal_records/models/meal_estimation_result.dart';
+import 'package:fit_connect_mobile/features/meal_records/utils/meal_estimation_payload.dart';
 import 'package:fit_connect_mobile/services/storage_service.dart';
 import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -558,26 +559,14 @@ class _ChatInputState extends State<ChatInput> {
     // _selectedImages が空なら preUploadedPaths も空のまま、上流の検証で挿入は防がれている。
     final List<String> imageUrls = preUploadedPaths;
 
-    final appName = estimation.appName;
-    final String mealSource;
-    if (appName != null && appName.isNotEmpty) {
-      mealSource = 'screenshot:$appName';
-    } else if (imageUrls.isNotEmpty) {
-      mealSource = 'photo';
-    } else {
-      mealSource = 'text';
-    }
-
-    final metadata = <String, dynamic>{
-      'meal_estimation': {
-        'foods': estimation.foods.map((f) => f.toJson()).toList(),
-        'calories': estimation.totals.calories,
-        'protein_g': estimation.totals.proteinG,
-        'fat_g': estimation.totals.fatG,
-        'carbs_g': estimation.totals.carbsG,
-        'source': mealSource,
-      },
-    };
+    // 推定の metadata（記録タブの「トレーナーにも送る」と同じ形。meal_estimation_payload.dart）
+    final metadata = mealEstimationMetadata(
+      estimation,
+      source: mealEstimationSource(
+        appName: estimation.appName,
+        hasImages: imageUrls.isNotEmpty,
+      ),
+    );
 
     // 中身（本文・写真・直した推定値・返信先）が前に送ろうとしたものと同じなら、同じ id で送る
     final messageId = _messageIdFor((

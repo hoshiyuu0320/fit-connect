@@ -214,7 +214,7 @@ export function RecordSidePanel({
               記録がありません
             </p>
             <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
-              クライアントが食事・体重・運動を記録すると、ここに表示されます
+              メッセージで記録を送ると、ここに表示されます
             </p>
           </div>
         ) : (

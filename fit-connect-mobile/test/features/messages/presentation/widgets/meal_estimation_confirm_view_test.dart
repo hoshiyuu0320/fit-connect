@@ -5,6 +5,7 @@ import 'package:fit_connect_mobile/core/theme/app_theme.dart';
 import 'package:fit_connect_mobile/features/meal_records/models/meal_estimation_result.dart';
 import 'package:fit_connect_mobile/features/messages/presentation/widgets/form_card.dart';
 import 'package:fit_connect_mobile/features/messages/presentation/widgets/meal_estimation_confirm_view.dart';
+import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
 
 const _estimation = MealEstimationResult(
   foods: [
@@ -23,6 +24,9 @@ Future<void> _pump(
   VoidCallback? onSend,
   bool isSending = false,
   String? composedText = '#食事:昼食 鶏むね肉のグリル定食',
+  String? sendLabel,
+  String? sendingLabel,
+  bool showSendButton = true,
   double textScale = 1.0,
   Brightness brightness = Brightness.light,
 }) async {
@@ -44,17 +48,34 @@ Future<void> _pump(
       home: Scaffold(
         body: SingleChildScrollView(
           child: FormCard(
-            child: MealEstimationConfirmView(
-              estimation: estimation,
-              totals: estimation.totals,
-              composedText: composedText,
-              appName: estimation.appName,
-              warning: estimation.warning,
-              isSending: isSending,
-              onTotalsChanged: onTotalsChanged ?? (_) {},
-              onBack: onBack ?? () {},
-              onSend: onSend ?? () {},
-            ),
+            // 主ボタンの文言を渡さないときは、既定（チャットの記録フォームの文言）のまま
+            child: sendLabel == null
+                ? MealEstimationConfirmView(
+                    estimation: estimation,
+                    totals: estimation.totals,
+                    composedText: composedText,
+                    appName: estimation.appName,
+                    warning: estimation.warning,
+                    isSending: isSending,
+                    showSendButton: showSendButton,
+                    onTotalsChanged: onTotalsChanged ?? (_) {},
+                    onBack: onBack ?? () {},
+                    onSend: onSend ?? () {},
+                  )
+                : MealEstimationConfirmView(
+                    estimation: estimation,
+                    totals: estimation.totals,
+                    composedText: composedText,
+                    appName: estimation.appName,
+                    warning: estimation.warning,
+                    isSending: isSending,
+                    sendLabel: sendLabel,
+                    sendingLabel: sendingLabel!,
+                    showSendButton: showSendButton,
+                    onTotalsChanged: onTotalsChanged ?? (_) {},
+                    onBack: onBack ?? () {},
+                    onSend: onSend ?? () {},
+                  ),
           ),
         ),
       ),
@@ -133,6 +154,90 @@ void main() {
     expect(find.text('この内容で送信'), findsNothing);
     await tester.tap(find.text('送信しています…'));
     expect(sent, 0);
+  });
+
+  group('記録タブの記録のシートの形（主ボタンの文言・「送信される内容」なし）', () {
+    testWidgets('主ボタンは渡した文言（「この内容で記録する」）。押すと onSend', (tester) async {
+      var sent = 0;
+      await _pump(
+        tester,
+        composedText: null,
+        sendLabel: 'この内容で記録する',
+        sendingLabel: '記録しています…',
+        onSend: () => sent++,
+      );
+
+      expect(find.text('この内容で記録する'), findsOneWidget);
+      expect(find.text('この内容で送信'), findsNothing);
+      await tester.tap(find.text('この内容で記録する'));
+      expect(sent, 1);
+    });
+
+    testWidgets('処理中は渡した文言（「記録しています…」）にして押せない', (tester) async {
+      var sent = 0;
+      await _pump(
+        tester,
+        composedText: null,
+        isSending: true,
+        sendLabel: 'この内容で記録する',
+        sendingLabel: '記録しています…',
+        onSend: () => sent++,
+      );
+
+      expect(find.text('記録しています…'), findsOneWidget);
+      expect(find.text('この内容で記録する'), findsNothing);
+      expect(find.text('送信しています…'), findsNothing);
+      await tester.tap(find.text('記録しています…'));
+      expect(sent, 0);
+    });
+
+    testWidgets('composedText を渡さなければ「送信される内容」の見出しも本文も出さない', (tester) async {
+      await _pump(
+        tester,
+        composedText: null,
+        sendLabel: 'この内容で送る',
+        sendingLabel: '送っています…',
+      );
+
+      expect(find.text('送信される内容'), findsNothing);
+      expect(find.textContaining('#食事'), findsNothing);
+      // 推定の中身はそのまま出る
+      expect(find.text('推定結果を確認'), findsOneWidget);
+      expect(find.bySemanticsLabel('640kcal'), findsOneWidget);
+      expect(find.text('この内容で送る'), findsOneWidget);
+    });
+
+    testWidgets('showSendButton: false なら主ボタンを出さない（枠の主ボタンを使う）。「戻る」は処理中だけ押せない',
+        (tester) async {
+      var back = 0;
+      var sent = 0;
+      await _pump(
+        tester,
+        composedText: null,
+        showSendButton: false,
+        onBack: () => back++,
+        onSend: () => sent++,
+      );
+
+      expect(find.byType(FcButton), findsOneWidget, reason: '「戻る」だけ');
+      expect(find.text('この内容で送信'), findsNothing);
+      expect(find.text('送信しています…'), findsNothing);
+      expect(find.bySemanticsLabel('640kcal'), findsOneWidget);
+      await tester.tap(find.text('戻る'));
+      expect(back, 1);
+      expect(sent, 0);
+
+      await _pump(
+        tester,
+        composedText: null,
+        showSendButton: false,
+        isSending: true,
+        onBack: () => back++,
+      );
+      expect(find.text('送信しています…'), findsNothing);
+      await tester.tap(find.text('戻る'));
+      expect(back, 1, reason: '処理中は戻らせない');
+    });
   });
 
   for (final brightness in Brightness.values) {

@@ -1,9 +1,29 @@
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
+
 import 'package:fit_connect_mobile/features/exercise_records/models/exercise_record_model.dart';
 import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:fit_connect_mobile/shared/data/record_write.dart';
 import 'package:fit_connect_mobile/shared/models/period_filter.dart';
 
 class ExerciseRepository {
-  final _supabase = SupabaseService.client;
+  /// [client] はテストで偽のサーバーへ向けたクライアントを渡すためのもの（省略時はアプリ共通のクライアント）。
+  /// [writeTimeout] も同じく、テストで待つ上限を短くするためのもの（省略時は [recordWriteTimeout]）
+  ExerciseRepository({
+    SupabaseClient? client,
+    this.writeTimeout = recordWriteTimeout,
+  }) : _supabase = client ?? SupabaseService.client;
+
+  static const _table = 'exercise_records';
+
+  /// 一覧の取得と、直接記録の作成・更新で読む列。元のメッセージのタグと本文も embed する
+  /// （FK は message_id → messages.id の 1 本）。運動のタブは、これでワークアウトの完了報告から
+  /// 作られた記録を見分ける（[ExerciseRecord.sourceMessage]。直接記録の行では null）
+  static const _columnsWithSourceMessage = '*, messages(tags, content)';
+
+  final SupabaseClient _supabase;
+
+  /// 直接記録の作成・更新・削除の問い合わせ 1 回を待つ上限
+  final Duration writeTimeout;
 
   /// 運動記録を取得（期間フィルタ付き）
   Future<List<ExerciseRecord>> getExerciseRecords({
@@ -13,11 +33,9 @@ class ExerciseRepository {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    // 元のメッセージのタグと本文も embed する（FK は message_id → messages.id の 1 本）。
-    // 運動のタブは、これでワークアウトの完了報告から作られた記録を見分ける（[ExerciseRecord.sourceMessage]）
     var query = _supabase
         .from('exercise_records')
-        .select('*, messages(tags, content)')
+        .select(_columnsWithSourceMessage)
         .eq('client_id', clientId);
 
     // 期間フィルタを適用
@@ -102,73 +120,69 @@ class ExerciseRepository {
     return data;
   }
 
-  /// 運動記録を作成
+  /// 運動を直接記録する（記録タブから。`source = 'manual'`）。登録された行を、一覧の取得と同じ列で返す。
+  ///
+  /// [id] は端末で決めた記録の id（UUID v4）。同じ入力を送り直すときは同じ値を渡す
+  /// （前の試行が届いていたら、その行を返す。[insertOwnRecord]）。
+  /// [duration] は分。[recordedAt] が null（「今」）なら `recorded_at` を送らず、サーバーの `now()` にする
+  /// （端末の時計に頼らない）。渡したときは時差付きの UTC で送る。
+  /// `message_id`・`created_at`・`updated_at` はサーバーが決めるので送らない。
+  /// 失敗と時間切れ（[writeTimeout]）はそのまま投げる（拒否かどうかは [recordWriteRejectionOf]）
   Future<ExerciseRecord> createExerciseRecord({
+    required String id,
     required String clientId,
     required String exerciseType,
     String? memo,
-    List<String>? images,
     int? duration,
-    double? distance,
     double? calories,
     DateTime? recordedAt,
   }) async {
-    final response = await _supabase
-        .from('exercise_records')
-        .insert({
-          'client_id': clientId,
-          'exercise_type': exerciseType,
-          'memo': memo,
-          'images': images,
-          'duration': duration,
-          'distance': distance,
-          'calories': calories,
-          'recorded_at':
-              (recordedAt ?? DateTime.now()).toUtc().toIso8601String(),
-          'source': 'manual',
-        })
-        .select()
-        .single();
-
-    return ExerciseRecord.fromJson(response);
+    final row = await insertOwnRecord(
+      client: _supabase,
+      table: _table,
+      row: {
+        'id': id,
+        'client_id': clientId,
+        'exercise_type': exerciseType,
+        'memo': memo,
+        'duration': duration,
+        'calories': calories,
+        'source': 'manual',
+        if (recordedAt != null)
+          'recorded_at': recordedAt.toUtc().toIso8601String(),
+      },
+      columns: _columnsWithSourceMessage,
+      timeout: writeTimeout,
+    );
+    return ExerciseRecord.fromJson(row);
   }
 
-  /// 運動記録を更新
-  Future<ExerciseRecord> updateExerciseRecord({
-    required String id,
-    String? exerciseType,
-    String? memo,
-    List<String>? images,
-    int? duration,
-    double? distance,
-    double? calories,
-    DateTime? recordedAt,
-  }) async {
-    final updateData = <String, dynamic>{};
-    if (exerciseType != null) updateData['exercise_type'] = exerciseType;
-    if (memo != null) updateData['memo'] = memo;
-    if (images != null) updateData['images'] = images;
-    if (duration != null) updateData['duration'] = duration;
-    if (distance != null) updateData['distance'] = distance;
-    if (calories != null) updateData['calories'] = calories;
-    if (recordedAt != null) {
-      updateData['recorded_at'] = recordedAt.toUtc().toIso8601String();
-    }
-
-    final response = await _supabase
-        .from('exercise_records')
-        .update(updateData)
-        .eq('id', id)
-        .select()
-        .single();
-
-    return ExerciseRecord.fromJson(response);
+  /// 直接記録した運動を直す（記録タブの編集）。直したあとの行を、一覧の取得と同じ列で返す。
+  ///
+  /// [changes] は変えた列だけ（キーは列名。直せるのは種類・メモ・写真・時間・距離・消費カロリー・日時）。
+  /// 空にする項目は null。日時は [DateTime] で渡すと時差付きの UTC で送る（[updateOwnRecordColumns]）
+  Future<ExerciseRecord> updateExerciseRecordColumns(
+    String id,
+    Map<String, Object?> changes,
+  ) async {
+    final row = await updateOwnRecordColumns(
+      client: _supabase,
+      table: _table,
+      id: id,
+      changes: changes,
+      columns: _columnsWithSourceMessage,
+      timeout: writeTimeout,
+    );
+    return ExerciseRecord.fromJson(row);
   }
 
-  /// 運動記録を削除
-  Future<void> deleteExerciseRecord(String id) async {
-    await _supabase.from('exercise_records').delete().eq('id', id);
-  }
+  /// 直接記録した運動を消す。もう無い行（前の試行で消えていた）でも成功
+  Future<void> deleteExerciseRecord(String id) => deleteOwnRecord(
+        client: _supabase,
+        table: _table,
+        id: id,
+        timeout: writeTimeout,
+      );
 
   /// 月カレンダー用の日別運動回数を取得
   Future<Map<DateTime, int>> getExerciseRecordCounts({

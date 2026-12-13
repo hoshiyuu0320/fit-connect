@@ -7,6 +7,11 @@ import 'package:fit_connect_mobile/features/home/presentation/screens/home_scree
 import 'package:fit_connect_mobile/features/home/providers/notification_navigation_provider.dart';
 import 'package:fit_connect_mobile/features/messages/presentation/screens/message_screen.dart';
 import 'package:fit_connect_mobile/features/home/presentation/screens/records_screen.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/exercise_record_sheet.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/meal_record_sheet.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/weight_record_sheet.dart';
+import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_sheet_frame.dart';
 import 'package:fit_connect_mobile/features/settings/presentation/screens/settings_screen.dart';
 import 'package:fit_connect_mobile/features/messages/providers/messages_provider.dart';
 import 'package:fit_connect_mobile/features/workout/presentation/screens/workout_screen.dart';
@@ -24,11 +29,18 @@ class MainScreen extends ConsumerStatefulWidget {
 
 class _MainScreenState extends ConsumerState<MainScreen> {
   int _currentIndex = 0;
+
+  /// 記録タブのサブタブの位置。記録タブを組むときと、開くサブタブを求めるときに渡す。
+  /// RecordsScreen が切り替えを知らせるたびに、再ビルドせずに持ち直す
   int _recordsTabIndex = 0;
 
-  /// メッセージ画面の入力欄へ流し込む定型文。
+  /// メッセージ画面の入力欄へ流し込む定型文（ホームのセッションの「変更を相談」から）。
   /// ChatInput が反映し終えたら null に戻す（再ビルドでの再注入を防ぐ）
   String? _messageDraft;
+
+  /// 通知の「開く先」を実行した回数。フレームのあとで記録のシートを開く前に、次の要求が来ていたら
+  /// 開かない（最後の要求だけを実行する）
+  int _notificationNavigationCount = 0;
 
   /// 最後にホーム遷移トリガで sync を発火した時刻（連打防止）
   DateTime? _lastHomeTriggerSyncAt;
@@ -47,30 +59,84 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   }
 
   /// 通知を押したときの「開く先」の要求を取り出して実行する（記録のリマインダー）。
-  /// 体重・食事 → メッセージタブ（入力欄にタグ）、運動 → プランタブ
+  /// 体重・食事 → 記録タブのそのサブタブを開き、記録のシートを出す（食事は通知の区分で）。
+  /// 運動 → プランタブ
   void _openNotificationNavigation() {
     if (!mounted) return;
     final request = ref.read(notificationNavigationProvider.notifier).consume();
     if (request == null) return;
+    _notificationNavigationCount++;
 
-    // 上に重なった画面（設定から開いた画面・記録の詳細・ボトムシートなど）を閉じてから
-    // タブを切り替える（閉じないと、切り替えが下で起きて見えないまま）。
-    // 閉じるのを拒む画面（PopScope の canPop: false。同意ダイアログ・強制アップデートのダイアログ・
-    // 送信中の完了報告シートなど）は閉じずに残し、そこで止める（その下の画面もそのまま）。
-    // 同意ダイアログは、PopScope が変わっても閉じてしまわないよう、名前でも見分ける
-    Navigator.of(context).popUntil(
-      (route) =>
-          route.isFirst ||
-          route.settings.name == consentDialogRouteName ||
-          route.popDisposition == RoutePopDisposition.doNotPop,
-    );
-
+    final top = _closeCoveringRoutes();
     switch (request) {
-      case OpenMessagesWithDraft(:final draft):
-        _navigateToMessagesWithDraft(draft);
+      case OpenRecordSheet(:final kind, :final mealType):
+        _openRecordSheet(kind, mealType: mealType, top: top);
       case OpenPlanTab():
         setState(() => _currentIndex = 2);
     }
+  }
+
+  /// メイン画面の上に重なった画面（設定から開いた画面・記録の詳細・ボトムシートなど）を閉じ、
+  /// 一番上に残った画面の route を返す（メイン画面まで閉じたら、メイン画面の route）。
+  ///
+  /// タブを切り替える前に閉じる（閉じないと、切り替えが下で起きて見えないまま）。
+  /// 閉じるのを拒む画面（PopScope の canPop: false。同意ダイアログ・強制アップデートのダイアログ・
+  /// 送信中の完了報告シート・入力の途中や保存中の記録のシートなど）は閉じずに残し、そこで止める
+  /// （その下の画面もそのまま）。
+  /// 同意ダイアログは、PopScope が変わっても閉じてしまわないよう、名前でも見分ける
+  Route<dynamic>? _closeCoveringRoutes() {
+    Route<dynamic>? top;
+    Navigator.of(context).popUntil((route) {
+      final keep = route.isFirst ||
+          route.settings.name == consentDialogRouteName ||
+          route.popDisposition == RoutePopDisposition.doNotPop;
+      if (keep) top = route;
+      return keep;
+    });
+    return top;
+  }
+
+  /// 記録のリマインダーの通知から、記録タブの [kind] のサブタブを開き、記録のシート（作成）を出す
+  /// （食事は [mealType] を区分の初期値に）。[top] は上の画面を閉じたあと一番上に残った画面。
+  ///
+  /// - 記録のシートがまだ開いている（入力の途中・保存中で閉じなかった）ときは、タブも切り替えずに
+  ///   何もしない（入力の途中のシートを守る。重ねて開かない）
+  /// - ほかの閉じるのを拒む画面（同意・強制アップデートのダイアログ、送信中の完了報告のシートなど）が
+  ///   上に残っているときは、その下で記録タブへ切り替えるだけ（その画面の上にシートを重ねない）
+  /// - それ以外は記録タブのそのサブタブへ切り替え、フレームのあと（切り替えた画面が出てから）シートを開く
+  void _openRecordSheet(
+    RecordKind kind, {
+    String? mealType,
+    required Route<dynamic>? top,
+  }) {
+    if (isRecordSheetOpen) return;
+
+    setState(() {
+      _currentIndex = 3;
+      _recordsTabIndex = recordsTabIndexOf(kind);
+    });
+
+    // メイン画面（最初の route）まで閉じられなかった: 閉じるのを拒む画面が上に残っている
+    final mainRoute = top;
+    if (mainRoute == null || !mainRoute.isFirst) return;
+
+    final count = _notificationNavigationCount;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // その間に次の要求が来た・上に画面が開いたときは開かない
+      if (!mounted ||
+          count != _notificationNavigationCount ||
+          !mainRoute.isCurrent) {
+        return;
+      }
+      switch (kind) {
+        case RecordKind.weight:
+          showWeightRecordSheet(context);
+        case RecordKind.meal:
+          showMealRecordSheet(context, initialMealType: mealType);
+        case RecordKind.exercise:
+          showExerciseRecordSheet(context);
+      }
+    });
   }
 
   void _navigateToRecordsTab(int tabIndex) {
@@ -133,8 +199,10 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         const WorkoutScreen(),
         RecordsScreen(
           initialTabIndex: _recordsTabIndex,
+          // 再ビルドはしない（RecordsScreen は、知らせた位置と違う位置を渡されたときだけ移る）
           onTabChanged: (index) => _recordsTabIndex = index,
-          // 記録がまだ無いときの「メッセージから記録する」
+          // サマリのタブが空のときの「メッセージから記録する」
+          // （体重・食事・運動のタブは、それぞれの「記録する」で記録のシートを開く）
           onNavigateToMessages: () => setState(() => _currentIndex = 1),
         ),
         const SettingsScreen(),

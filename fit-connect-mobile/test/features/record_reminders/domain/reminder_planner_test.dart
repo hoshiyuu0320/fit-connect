@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:fit_connect_mobile/features/messages/utils/message_tag_parser.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
 import 'package:fit_connect_mobile/features/record_reminders/domain/reminder_planner.dart';
 import 'package:fit_connect_mobile/features/record_reminders/models/record_reminder_settings.dart';
 import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
@@ -988,12 +989,19 @@ void main() {
       expect(fromText('こんにちは'), isEmpty);
     });
 
-    test('通知から開いたタグに続けて送ると、その項目が今日の記録済みになる', () {
+    test('通知から開いた記録のシートで「トレーナーにも送る」と、送ったタグでその項目が今日の記録済みになる', () {
       for (final kind in ReminderKind.values) {
-        final draft = kind.messageDraft;
-        if (draft == null) continue;
-        final tags = parseMessageTags('${draft}65.2 メモ');
-        expect(reminderKindsFromTags(tags!), {kind}, reason: draft);
+        final sheet = kind.recordSheetKind;
+        if (sheet == null) continue;
+        // 記録のシートが送るタグ（食事は通知の区分のまま送ったとき）
+        final tags = switch (sheet) {
+          RecordKind.weight =>
+            weightMessageTags(WeightDraft(weightKg: 65.2, note: 'メモ')),
+          RecordKind.meal =>
+            mealMessageTags(MealDraft(mealType: kind.mealType!, content: 'メモ')),
+          RecordKind.exercise => fail('運動の記録のシートを開く項目は無い（${kind.key}）'),
+        };
+        expect(reminderKindsFromTags(tags), {kind}, reason: kind.key);
       }
     });
   });

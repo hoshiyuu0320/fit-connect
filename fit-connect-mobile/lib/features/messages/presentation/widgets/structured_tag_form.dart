@@ -7,10 +7,14 @@ import 'package:fit_connect_mobile/core/theme/app_colors.dart';
 import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
 import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
 import 'package:fit_connect_mobile/core/theme/app_theme.dart';
+import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_kind.dart';
 import 'package:fit_connect_mobile/features/meal_records/data/meal_estimation_api.dart';
 import 'package:fit_connect_mobile/features/meal_records/models/meal_estimation_result.dart';
+import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/meal_type.dart';
+import 'package:fit_connect_mobile/features/meal_records/utils/meal_estimation_payload.dart';
 import 'package:fit_connect_mobile/features/messages/presentation/widgets/form_card.dart';
 import 'package:fit_connect_mobile/features/messages/presentation/widgets/meal_estimation_confirm_view.dart';
+import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
 import 'package:fit_connect_mobile/features/subscription/providers/ai_features_enabled_provider.dart';
 import 'package:fit_connect_mobile/services/storage_service.dart';
 import 'package:fit_connect_mobile/services/supabase_service.dart';
@@ -141,15 +145,20 @@ class _WeightTagFormState extends State<WeightTagForm> {
     super.dispose();
   }
 
-  bool get _isValid {
-    final text = _weightController.text.trim();
-    if (text.isEmpty) return false;
-    final value = double.tryParse(text);
-    if (value == null) return false;
-    return value >= 20 && value <= 300;
+  /// 入力から作った下書き。体重が読めない（[parseWeightKg]: 20〜300・小数1桁まで）あいだは null
+  WeightDraft? get _draft {
+    final weightKg = parseWeightKg(_weightController.text);
+    if (weightKg == null) return null;
+    return WeightDraft(weightKg: weightKg, note: _commentController.text);
   }
 
+  bool get _isValid => _draft != null;
+
+  /// 「入力欄に入る内容」。入れられるときは入れる文字列（[weightTagText]）そのもの。
+  /// 体重が空なら `--`、読めない値ならそのまま出す（「入力欄に入れる」は押せない）
   String get _previewText {
+    final draft = _draft;
+    if (draft != null) return weightTagText(draft);
     final weight = _weightController.text.trim();
     final comment = _commentController.text.trim();
     if (weight.isEmpty) return '#体重 --kg';
@@ -158,8 +167,9 @@ class _WeightTagFormState extends State<WeightTagForm> {
   }
 
   void _handleInsert() {
-    if (!_isValid) return;
-    widget.onCompose(_previewText);
+    final draft = _draft;
+    if (draft == null) return;
+    widget.onCompose(weightTagText(draft));
   }
 
   @override
@@ -267,6 +277,7 @@ class MealTagForm extends ConsumerStatefulWidget {
 }
 
 class _MealTagFormState extends ConsumerState<MealTagForm> {
+  /// 区分（meal_records.meal_type。breakfast・lunch・dinner・snack）。表示名は [mealTypeSlots]
   late String _selectedMealType;
   late final TextEditingController _contentController =
       TextEditingController(text: widget.debugInitialContent);
@@ -291,12 +302,11 @@ class _MealTagFormState extends ConsumerState<MealTagForm> {
   /// _fileToPathMap 上書きによる orphan）のを無効化する。
   int _estimateGeneration = 0;
 
-  static const _mealTypes = ['朝食', '昼食', '夕食', '間食'];
-
   @override
   void initState() {
     super.initState();
-    _selectedMealType = _getDefaultMealType();
+    // 区分の既定は今の時刻で決める（記録タブの記録のシートと同じ）
+    _selectedMealType = defaultMealTypeAt(DateTime.now());
     _inputMode = widget.debugInitialScreenshotMode
         ? _MealInputMode.screenshot
         : _MealInputMode.cook;
@@ -304,14 +314,6 @@ class _MealTagFormState extends ConsumerState<MealTagForm> {
     // 挿入タップ時には resolve 済みになっているように先に future を発火させ、
     // free プランの場合に「AI推定中」のフラッシュが出ないようにする。
     ref.read(aiFeaturesEnabledProvider);
-  }
-
-  String _getDefaultMealType() {
-    final hour = DateTime.now().hour;
-    if (hour >= 5 && hour < 10) return '朝食';
-    if (hour >= 10 && hour < 15) return '昼食';
-    if (hour >= 15 && hour < 20) return '夕食';
-    return '間食';
   }
 
   @override
@@ -342,19 +344,19 @@ class _MealTagFormState extends ConsumerState<MealTagForm> {
 
   bool get _isValid => _contentController.text.trim().isNotEmpty || widget.hasImages;
 
+  /// 入力から作った下書き（区分・内容）
+  MealDraft get _draft =>
+      MealDraft(mealType: _selectedMealType, content: _contentController.text);
+
+  /// 「入力欄に入る内容」。内容が空なら `--` を足す
   String get _previewText {
-    final content = _contentController.text.trim();
-    final type = _selectedMealType;
-    if (content.isEmpty) return '#食事:$type --';
-    return '#食事:$type $content';
+    final draft = _draft;
+    final text = mealTagText(draft);
+    return draft.content == null ? '$text --' : text;
   }
 
-  String get _composedText {
-    final content = _contentController.text.trim();
-    final type = _selectedMealType;
-    if (content.isEmpty) return '#食事:$type';
-    return '#食事:$type $content';
-  }
+  /// 入力欄に入れる・送る文字列（[mealTagText]）
+  String get _composedText => mealTagText(_draft);
 
   /// テキスト挿入のみ（AI 呼び出しなし）。free プランの「挿入」ボタンと
   /// Pro プランの副「AIなしで挿入」ボタンの両方から呼ばれる。
@@ -436,7 +438,7 @@ class _MealTagFormState extends ConsumerState<MealTagForm> {
 
       // 2. AI 推定（画像はバケット相対パスで渡し、Edge Function 側で署名して利用する）
       final result = await MealEstimationApi.estimate(
-        mealType: _mealTypeToEnum(_selectedMealType),
+        mealType: _selectedMealType,
         content: _contentController.text.trim(),
         imagePaths: imagePaths,
         inputKind: _inputMode == _MealInputMode.screenshot ? 'screenshot' : 'photo',
@@ -460,7 +462,7 @@ class _MealTagFormState extends ConsumerState<MealTagForm> {
           _phase != _MealFormPhase.loading) {
         return;
       }
-      final msg = _humanError(e);
+      final msg = mealEstimationErrorText(e);
       setState(() {
         _phase = _MealFormPhase.input;
       });
@@ -527,40 +529,6 @@ class _MealTagFormState extends ConsumerState<MealTagForm> {
         .map((f) => _fileToPathMap[f])
         .whereType<String>()
         .toList();
-  }
-
-  String _mealTypeToEnum(String label) {
-    switch (label) {
-      case '朝食':
-        return 'breakfast';
-      case '昼食':
-        return 'lunch';
-      case '夕食':
-        return 'dinner';
-      default:
-        return 'snack';
-    }
-  }
-
-  String _humanError(MealEstimationException e) {
-    switch (e.code) {
-      case MealEstimationErrorCode.rateLimit:
-        return '本日の推定の上限に達しました。写真なしのテキスト推定は引き続き利用できます';
-      case MealEstimationErrorCode.monthlyQuotaExceeded:
-        return '今月の推定（写真）の上限に達しました。テキスト推定は引き続き利用できます';
-      case MealEstimationErrorCode.freeQuotaExceeded:
-        return '今月の推定の利用枠を使い切りました。来月また利用できます';
-      case MealEstimationErrorCode.network:
-        return '通信エラーが発生しました';
-      case MealEstimationErrorCode.forbidden:
-        return '推定の機能が利用できません';
-      case MealEstimationErrorCode.invalidInput:
-        return '入力内容が不正です';
-      case MealEstimationErrorCode.emptyResult:
-        return '画像から食事を識別できませんでした。テキストで補足して再試行してください';
-      case MealEstimationErrorCode.estimationFailed:
-        return '推定に失敗しました。内容を変えてお試しください';
-    }
   }
 
   Future<void> _handleSendWithEstimation() async {
@@ -637,11 +605,11 @@ class _MealTagFormState extends ConsumerState<MealTagForm> {
           const SizedBox(height: AppSpacing.md),
         ],
 
-        // 食事の区分
+        // 食事の区分（朝食・昼食・夕食・間食）
         FcSegmentedControl<String>(
           items: [
-            for (final type in _mealTypes)
-              FcSegmentedItem(value: type, label: type),
+            for (final slot in mealTypeSlots)
+              FcSegmentedItem(value: slot.type, label: slot.label),
           ],
           selected: _selectedMealType,
           onChanged: (value) => setState(() => _selectedMealType = value),
@@ -931,12 +899,12 @@ class ExerciseTagForm extends StatefulWidget {
 }
 
 class _ExerciseTagFormState extends State<ExerciseTagForm> {
-  String _selectedType = '筋トレ';
+  /// 種類（exercise_records.exercise_type。[exerciseFormTypes] の strength_training・cardio）。
+  /// 表示名は [exerciseFormLabel]（筋トレ・有酸素）
+  String _selectedType = exerciseFormTypes.first;
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _minutesController = TextEditingController();
   final TextEditingController _kcalController = TextEditingController();
-
-  static const _exerciseTypes = ['筋トレ', '有酸素'];
 
   @override
   void dispose() {
@@ -949,27 +917,25 @@ class _ExerciseTagFormState extends State<ExerciseTagForm> {
   bool get _isValid =>
       _nameController.text.trim().isNotEmpty || widget.hasImages;
 
+  /// 入力から作った下書き。時間・消費カロリーは 1 以上の整数のときだけ入れる（[parsePositiveInt]）
+  ExerciseDraft get _draft => ExerciseDraft(
+        exerciseType: _selectedType,
+        content: _nameController.text,
+        minutes: parsePositiveInt(_minutesController.text),
+        kcal: parsePositiveInt(_kcalController.text),
+      );
+
+  /// 「入力欄に入る内容」。内容が空なら種類のタグと `--` だけを出す
   String get _previewText {
-    final name = _nameController.text.trim();
-    final minutes = _minutesController.text.trim();
-    final kcal = _kcalController.text.trim();
-    if (name.isEmpty) return '#運動:$_selectedType --';
-    String text = '#運動:$_selectedType $name';
-    if (minutes.isNotEmpty) text += ' $minutes分';
-    if (kcal.isNotEmpty) text += ' ${kcal}kcal';
-    return text;
+    final draft = _draft;
+    if (draft.content == null) {
+      return '#運動:${exerciseFormLabel(draft.exerciseType)} --';
+    }
+    return exerciseTagText(draft);
   }
 
-  String get _composedText {
-    final name = _nameController.text.trim();
-    final minutes = _minutesController.text.trim();
-    final kcal = _kcalController.text.trim();
-    String text = '#運動:$_selectedType';
-    if (name.isNotEmpty) text += ' $name';
-    if (minutes.isNotEmpty) text += ' $minutes分';
-    if (kcal.isNotEmpty) text += ' ${kcal}kcal';
-    return text;
-  }
+  /// 入力欄に入れる文字列（[exerciseTagText]）
+  String get _composedText => exerciseTagText(_draft);
 
   void _handleInsert() {
     if (!_isValid) return;
@@ -1008,11 +974,11 @@ class _ExerciseTagFormState extends State<ExerciseTagForm> {
             onClose: widget.onClose,
           ),
 
-          // 種類
+          // 種類（筋トレ・有酸素）
           FcSegmentedControl<String>(
             items: [
-              for (final type in _exerciseTypes)
-                FcSegmentedItem(value: type, label: type),
+              for (final type in exerciseFormTypes)
+                FcSegmentedItem(value: type, label: exerciseFormLabel(type)),
             ],
             selected: _selectedType,
             onChanged: (value) => setState(() => _selectedType = value),

@@ -101,3 +101,16 @@ export function weightChangeSince(
 
   return round1(latest.weight - baseline.weight)
 }
+
+/**
+ * 「最近の記録」に出すメモ。メッセージ由来（source === 'message'）の行だけ、
+ * 「65.2kg 朝イチ」の先頭の数値と kg を除く。直接記録などはそのまま（前後の空白のみ除く）。
+ * 空なら null。
+ */
+export function weightRecordComment(record: WeightRecord): string | null {
+  const notes = record.notes
+  if (!notes) return null
+  const text =
+    record.source === 'message' ? notes.replace(/^[\d.]+\s*(?:kg)?\s*/i, '') : notes
+  return text.trim() || null
+}
