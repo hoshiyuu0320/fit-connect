@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/completed_workout_card.dart';
-import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_kind.dart';
-import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_record_card.dart';
-import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_week_calendar.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/features/exercise_records/presentation/widgets/completed_workout_card.dart';
+import 'package:pocket_buddy/features/exercise_records/presentation/widgets/exercise_kind.dart';
+import 'package:pocket_buddy/features/exercise_records/presentation/widgets/exercise_record_card.dart';
+import 'package:pocket_buddy/features/exercise_records/presentation/widgets/exercise_week_calendar.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 import '../../../meal_records/presentation/widgets/meal_summary_card_test.dart'
     show pumpCard;

@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
-import 'package:fit_connect_mobile/features/sleep_records/models/sleep_record_model.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/utils/sleep_labels.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/widgets/sleep_stage_bar.dart';
-import 'package:fit_connect_mobile/shared/utils/health_source_name.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_text_styles.dart';
+import 'package:pocket_buddy/features/sleep_records/models/sleep_record_model.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/utils/sleep_labels.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/widgets/sleep_stage_bar.dart';
+import 'package:pocket_buddy/shared/utils/health_source_name.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc_previews.dart';
 
 /// 正本 `SleepTab` のカード内の間隔 14（就寝/起床の囲みの上・区切り線の上）。間隔スケール（4/8/12/16…）に無い値
 const double _gap = 14;

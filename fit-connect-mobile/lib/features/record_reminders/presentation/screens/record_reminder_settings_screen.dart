@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/record_reminder_settings.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
-import 'package:fit_connect_mobile/features/record_reminders/presentation/widgets/reminder_time_picker_sheet.dart';
-import 'package:fit_connect_mobile/features/record_reminders/providers/record_reminder_settings_provider.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_text_styles.dart';
+import 'package:pocket_buddy/features/record_reminders/models/record_reminder_settings.dart';
+import 'package:pocket_buddy/features/record_reminders/models/reminder_kind.dart';
+import 'package:pocket_buddy/features/record_reminders/presentation/widgets/reminder_time_picker_sheet.dart';
+import 'package:pocket_buddy/features/record_reminders/providers/record_reminder_settings_provider.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc_previews.dart';
 
 /// 記録のリマインダーの設定画面（設定タブ › 通知 › 記録のリマインダー から push される。設計 §7・§8）。
 ///

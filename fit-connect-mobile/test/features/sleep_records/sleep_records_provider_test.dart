@@ -5,11 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/record_streak/domain/record_streak_view.dart';
-import 'package:fit_connect_mobile/features/record_streak/providers/record_streak_provider.dart';
-import 'package:fit_connect_mobile/features/sleep_records/models/sleep_record_model.dart';
-import 'package:fit_connect_mobile/features/sleep_records/providers/sleep_records_provider.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/record_streak/domain/record_streak_view.dart';
+import 'package:pocket_buddy/features/record_streak/providers/record_streak_provider.dart';
+import 'package:pocket_buddy/features/sleep_records/models/sleep_record_model.dart';
+import 'package:pocket_buddy/features/sleep_records/providers/sleep_records_provider.dart';
 
 import '../../shared/fake_supabase_rest_server.dart';
 

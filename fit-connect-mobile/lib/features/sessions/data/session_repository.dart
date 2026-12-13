@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
-import 'package:fit_connect_mobile/features/sessions/models/session_model.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/features/sessions/models/session_model.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 
 /// セッション（トレーナーとの予約）の取得を担うRepository。
 /// ※ features/schedules（トレーナーの稼働可能時間）とは別ドメイン。

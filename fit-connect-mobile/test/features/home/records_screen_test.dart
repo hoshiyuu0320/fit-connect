@@ -3,15 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/home/presentation/screens/records_screen.dart';
-import 'package:fit_connect_mobile/features/quick_record/presentation/weight_record_sheet.dart';
-import 'package:fit_connect_mobile/features/quick_record/providers/record_write_service.dart';
-import 'package:fit_connect_mobile/features/records_overview/models/daily_nutrition_stat.dart';
-import 'package:fit_connect_mobile/features/records_overview/presentation/screens/records_overview_screen.dart';
-import 'package:fit_connect_mobile/features/weight_records/presentation/screens/weight_record_screen.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/home/presentation/screens/records_screen.dart';
+import 'package:pocket_buddy/features/quick_record/presentation/weight_record_sheet.dart';
+import 'package:pocket_buddy/features/quick_record/providers/record_write_service.dart';
+import 'package:pocket_buddy/features/records_overview/models/daily_nutrition_stat.dart';
+import 'package:pocket_buddy/features/records_overview/presentation/screens/records_overview_screen.dart';
+import 'package:pocket_buddy/features/weight_records/presentation/screens/weight_record_screen.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 import '../quick_record/fakes.dart';
 import '../records_overview/records_test_fixtures.dart';

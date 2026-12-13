@@ -5,15 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/features/goals/providers/goal_provider.dart';
-import 'package:fit_connect_mobile/features/meal_records/models/meal_record_model.dart';
-import 'package:fit_connect_mobile/features/meal_records/providers/meal_records_provider.dart';
-import 'package:fit_connect_mobile/features/records_overview/models/daily_nutrition_stat.dart';
-import 'package:fit_connect_mobile/features/weight_records/providers/weight_records_provider.dart';
-import 'package:fit_connect_mobile/features/records_overview/presentation/screens/records_overview_screen.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/features/goals/providers/goal_provider.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_record_model.dart';
+import 'package:pocket_buddy/features/meal_records/providers/meal_records_provider.dart';
+import 'package:pocket_buddy/features/records_overview/models/daily_nutrition_stat.dart';
+import 'package:pocket_buddy/features/weight_records/providers/weight_records_provider.dart';
+import 'package:pocket_buddy/features/records_overview/presentation/screens/records_overview_screen.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 import 'records_test_fixtures.dart';
 

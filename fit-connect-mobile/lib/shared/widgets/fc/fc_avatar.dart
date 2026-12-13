@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
 
 /// 円形のアバター。画像があれば画像、無ければ名前のイニシャル（surfaceSecondary の面）。
 /// 正本は `components/core/Avatar.jsx`。

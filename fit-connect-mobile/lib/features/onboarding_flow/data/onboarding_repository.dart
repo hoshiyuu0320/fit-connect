@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:fit_connect_mobile/features/onboarding_flow/data/onboarding_preferences.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/features/onboarding_flow/data/onboarding_preferences.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 
 /// オンボーディング後段フローの完了記録を担うリポジトリ
 class OnboardingRepository {

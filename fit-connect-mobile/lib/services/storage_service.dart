@@ -2,8 +2,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
-import 'package:fit_connect_mobile/shared/storage/storage_buckets.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
+import 'package:pocket_buddy/shared/storage/storage_buckets.dart';
 import 'package:uuid/uuid.dart';
 
 /// 画像のアップロードとストレージ管理を行うサービス

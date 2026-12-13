@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' show Ref;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
-import 'package:fit_connect_mobile/features/record_streak/models/record_streak_status.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/features/record_streak/models/record_streak_status.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 
 part 'record_streak_repository.g.dart';
 

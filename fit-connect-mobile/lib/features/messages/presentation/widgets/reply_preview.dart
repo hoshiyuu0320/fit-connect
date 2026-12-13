@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/reply_quote.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_text_styles.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/reply_quote.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// 入力欄の上に出す 1 行のバナー（返信先・編集中）。正本 `ComposerTags` の返信バナー。
 ///

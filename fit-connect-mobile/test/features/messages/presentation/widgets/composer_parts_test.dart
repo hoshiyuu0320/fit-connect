@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/quick_action_bar.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/reply_preview.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/reply_quote.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/tag_suggestion_list.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/quick_action_bar.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/reply_preview.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/reply_quote.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/tag_suggestion_list.dart';
 
 /// 入力エリアの部品（クイック操作・タグの候補・返信バナー・返信先の行）
 Future<void> _pump(

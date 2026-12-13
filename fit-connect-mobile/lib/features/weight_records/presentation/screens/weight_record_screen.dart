@@ -5,20 +5,20 @@ import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
-import 'package:fit_connect_mobile/features/auth/models/client_model.dart';
-import 'package:fit_connect_mobile/features/goals/providers/goal_provider.dart';
-import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
-import 'package:fit_connect_mobile/features/quick_record/presentation/weight_record_sheet.dart';
-import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_entry_button.dart';
-import 'package:fit_connect_mobile/features/weight_records/models/weight_record_model.dart';
-import 'package:fit_connect_mobile/features/weight_records/presentation/widgets/weight_format.dart';
-import 'package:fit_connect_mobile/features/weight_records/providers/weight_records_provider.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_text_styles.dart';
+import 'package:pocket_buddy/features/auth/models/client_model.dart';
+import 'package:pocket_buddy/features/goals/providers/goal_provider.dart';
+import 'package:pocket_buddy/features/quick_record/models/record_drafts.dart';
+import 'package:pocket_buddy/features/quick_record/presentation/weight_record_sheet.dart';
+import 'package:pocket_buddy/features/quick_record/presentation/widgets/record_entry_button.dart';
+import 'package:pocket_buddy/features/weight_records/models/weight_record_model.dart';
+import 'package:pocket_buddy/features/weight_records/presentation/widgets/weight_format.dart';
+import 'package:pocket_buddy/features/weight_records/providers/weight_records_provider.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc_previews.dart';
 
 /// 記録画面「体重」タブ本体。
 ///

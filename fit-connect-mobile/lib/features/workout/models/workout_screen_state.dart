@@ -1,4 +1,4 @@
-import 'package:fit_connect_mobile/features/workout/models/workout_assignment_model.dart';
+import 'package:pocket_buddy/features/workout/models/workout_assignment_model.dart';
 
 /// ワークアウト画面の表示データ
 class WorkoutScreenState {

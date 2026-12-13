@@ -7,13 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/record_reminder_settings.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
-import 'package:fit_connect_mobile/features/record_reminders/presentation/screens/record_reminder_settings_screen.dart';
-import 'package:fit_connect_mobile/features/record_reminders/providers/record_reminder_settings_provider.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/record_reminders/models/record_reminder_settings.dart';
+import 'package:pocket_buddy/features/record_reminders/models/reminder_kind.dart';
+import 'package:pocket_buddy/features/record_reminders/presentation/screens/record_reminder_settings_screen.dart';
+import 'package:pocket_buddy/features/record_reminders/providers/record_reminder_settings_provider.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// 記録のリマインダーの設定画面の表示・操作のテスト。
 ///

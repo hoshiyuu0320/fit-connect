@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/features/sleep_records/models/sleep_record_model.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/utils/sleep_labels.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/widgets/sleep_history_list_item.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/widgets/sleep_sync_status.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/widgets/sleep_week_chart.dart';
+import 'package:pocket_buddy/features/sleep_records/models/sleep_record_model.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/utils/sleep_labels.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/widgets/sleep_history_list_item.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/widgets/sleep_sync_status.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/widgets/sleep_week_chart.dart';
 
 import 'sleep_test_helpers.dart';
 

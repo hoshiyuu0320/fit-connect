@@ -1,4 +1,4 @@
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// 睡眠画面の表示文字の整形（日付・時刻・時間）。
 ///

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/services/notification_tap_dispatcher.dart';
+import 'package:pocket_buddy/services/notification_tap_dispatcher.dart';
 
 /// 通知タップの受け渡し（受け口が無い間の取り置き・起動時の通知の重複）のテスト。
 /// プラグインには触れない（NotificationService の中身だけを確かめる）。

@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/sessions/models/session_model.dart';
-import 'package:fit_connect_mobile/features/sessions/presentation/widgets/next_session_card.dart';
-import 'package:fit_connect_mobile/features/sessions/providers/sessions_provider.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/sessions/models/session_model.dart';
+import 'package:pocket_buddy/features/sessions/presentation/widgets/next_session_card.dart';
+import 'package:pocket_buddy/features/sessions/providers/sessions_provider.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// ホームの「次回のセッション」カードの表示テスト。
 ///

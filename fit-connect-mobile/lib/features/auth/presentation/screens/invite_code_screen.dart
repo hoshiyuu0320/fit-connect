@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/features/auth/providers/registration_provider.dart';
-import 'package:fit_connect_mobile/features/auth/presentation/screens/trainer_confirm_screen.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/features/auth/providers/registration_provider.dart';
+import 'package:pocket_buddy/features/auth/presentation/screens/trainer_confirm_screen.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 class InviteCodeScreen extends ConsumerStatefulWidget {

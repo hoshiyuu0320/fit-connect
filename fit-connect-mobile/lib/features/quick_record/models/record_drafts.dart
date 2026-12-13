@@ -1,5 +1,5 @@
-import 'package:fit_connect_mobile/features/exercise_records/presentation/widgets/exercise_kind.dart';
-import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/meal_type.dart';
+import 'package:pocket_buddy/features/exercise_records/presentation/widgets/exercise_kind.dart';
+import 'package:pocket_buddy/features/meal_records/presentation/widgets/meal_type.dart';
 
 // ============================================
 // 記録の下書き（記録タブの記録のシートと、チャットの記録フォームで共通。フェーズ10.2 設計 §5）

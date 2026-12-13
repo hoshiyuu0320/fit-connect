@@ -1,4 +1,4 @@
-import 'package:fit_connect_mobile/features/app_update/providers/force_update_provider.dart';
+import 'package:pocket_buddy/features/app_update/providers/force_update_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

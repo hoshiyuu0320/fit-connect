@@ -1,4 +1,4 @@
-import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
+import 'package:pocket_buddy/features/record_reminders/models/reminder_kind.dart';
 
 /// リマインダーの時刻（日本時間の時・分。5分刻み）。保存形式は 'HH:mm'（例 '07:30'）
 class ReminderTime {

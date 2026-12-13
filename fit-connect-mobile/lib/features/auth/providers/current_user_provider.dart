@@ -1,9 +1,9 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
-import 'package:fit_connect_mobile/features/auth/data/client_repository.dart';
-import 'package:fit_connect_mobile/features/auth/models/client_model.dart';
-import 'package:fit_connect_mobile/features/auth/models/trainer_model.dart';
-import 'package:fit_connect_mobile/features/auth/providers/auth_provider.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
+import 'package:pocket_buddy/features/auth/data/client_repository.dart';
+import 'package:pocket_buddy/features/auth/models/client_model.dart';
+import 'package:pocket_buddy/features/auth/models/trainer_model.dart';
+import 'package:pocket_buddy/features/auth/providers/auth_provider.dart';
 
 part 'current_user_provider.g.dart';
 

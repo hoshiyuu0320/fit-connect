@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/features/weight_records/presentation/widgets/weight_format.dart';
+import 'package:pocket_buddy/features/weight_records/presentation/widgets/weight_format.dart';
 
 void main() {
   group('日付の整形', () {

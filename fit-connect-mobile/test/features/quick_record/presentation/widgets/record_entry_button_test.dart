@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
-import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_entry_button.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/quick_record/models/record_drafts.dart';
+import 'package:pocket_buddy/features/quick_record/presentation/widgets/record_entry_button.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// 記録タブの「〇〇を記録」のテスト
 

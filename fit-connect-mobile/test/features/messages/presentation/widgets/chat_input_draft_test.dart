@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/chat_input.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/chat_input.dart';
 
 /// セッションの「変更を相談」からメッセージ入力欄へ定型文を流し込む導線のテスト。
 /// 「一度だけ注入される」ことと「編集モードを壊さない」ことを担保する

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_text_styles.dart';
 
 /// ページの大見出し。アイブロウ（13・字間なし）＋ タイトル（32 / 500 / 字間 -1 / 行高 1.2）＋ 補足（16）。
 /// 正本は `components/navigation/PageHeading.jsx`。

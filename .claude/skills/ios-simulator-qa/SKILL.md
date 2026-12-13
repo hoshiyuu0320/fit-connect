@@ -45,7 +45,7 @@ description: |
   - これでログイン画面に「テストログイン（開発用）」ボタンが表示される
   - 値はコンパイル時に埋め込まれるため **ホットリロードでは反映されない**。付け忘れたら再起動（再ビルド）すること
   - `dev_login.json` には認証情報が含まれるため **中身を読まない**。存在確認のみ: `test -f dev_login.json`
-- Bundle ID: `com.fitconnect.fitConnectMobile`
+- Bundle ID: `com.astraide.pocketbuddy`
 - 既定のシミュレータ UDID: `CFF5D783-5EF1-45A1-ABDA-ECA48644267B`
   - 環境によって異なる場合は `xcrun simctl list devices booted` / `fvm flutter devices` で確認して置き換える
 
@@ -168,7 +168,7 @@ mcp__Claude_Code_iOS_Simulator__control:
   app_path: <Runner.app のパス>
 ```
 
-（代替: `xcrun simctl install <UDID> <Runner.app>` → `xcrun simctl launch <UDID> com.fitconnect.fitConnectMobile`）
+（代替: `xcrun simctl install <UDID> <Runner.app>` → `xcrun simctl launch <UDID> com.astraide.pocketbuddy`）
 
 ## Step 3: ログイン状態の判定 & テストログイン
 

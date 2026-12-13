@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/features/sessions/utils/session_formatting.dart';
+import 'package:pocket_buddy/features/sessions/utils/session_formatting.dart';
 
 /// セッションの表示整形（一覧・ホームカード・「変更を相談」の定型文で共用）のテスト。
 ///

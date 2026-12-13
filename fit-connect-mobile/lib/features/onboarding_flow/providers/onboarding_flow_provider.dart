@@ -1,7 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/onboarding_flow/data/onboarding_preferences.dart';
-import 'package:fit_connect_mobile/features/onboarding_flow/data/onboarding_repository.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/onboarding_flow/data/onboarding_preferences.dart';
+import 'package:pocket_buddy/features/onboarding_flow/data/onboarding_repository.dart';
 
 part 'onboarding_flow_provider.g.dart';
 

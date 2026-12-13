@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
 
 /// 読み込み中の仮表示（スケルトン）。
 ///

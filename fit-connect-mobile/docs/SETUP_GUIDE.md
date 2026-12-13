@@ -92,7 +92,7 @@ flutter run
 `pubspec.yaml` を以下の内容に更新:
 
 ```yaml
-name: fit_connect_mobile
+name: pocket_buddy
 description: "FIT-CONNECT クライアント向けモバイルアプリ"
 publish_to: 'none'
 version: 1.0.0+1

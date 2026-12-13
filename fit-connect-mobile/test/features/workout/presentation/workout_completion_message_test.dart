@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/features/messages/utils/message_tag_parser.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/workout_completion_message.dart';
+import 'package:pocket_buddy/features/messages/utils/message_tag_parser.dart';
+import 'package:pocket_buddy/features/workout/presentation/workout_completion_message.dart';
 
 /// Web 側（`fit-connect/src/components/message/recordCardParser.ts`）が使う正規表現と同じもの
 final _webAchievement = RegExp(r'^本日のワークアウトプラン「([^」]+)」を達成しました！');

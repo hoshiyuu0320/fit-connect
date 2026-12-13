@@ -9,7 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-import 'package:fit_connect_mobile/services/notification_tap_dispatcher.dart';
+import 'package:pocket_buddy/services/notification_tap_dispatcher.dart';
 
 // バックグラウンドハンドラ（トップレベル関数）
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {

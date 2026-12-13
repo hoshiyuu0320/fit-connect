@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
 
 /// ボトムシートの上端に置くハンドル（36 × 5・角丸 3・separator）。
 /// 正本 `plan-screens.js` の `ReportSheet`。読み上げ対象外（閉じる操作はシートの中のボタンで用意する）。

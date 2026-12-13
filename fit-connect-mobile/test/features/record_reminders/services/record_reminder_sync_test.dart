@@ -8,12 +8,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-import 'package:fit_connect_mobile/features/record_reminders/data/record_reminder_settings_storage.dart';
-import 'package:fit_connect_mobile/features/record_reminders/domain/reminder_planner.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/record_reminder_settings.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
-import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
-import 'package:fit_connect_mobile/features/record_reminders/services/reminder_notification_scheduler.dart';
+import 'package:pocket_buddy/features/record_reminders/data/record_reminder_settings_storage.dart';
+import 'package:pocket_buddy/features/record_reminders/domain/reminder_planner.dart';
+import 'package:pocket_buddy/features/record_reminders/models/record_reminder_settings.dart';
+import 'package:pocket_buddy/features/record_reminders/models/reminder_kind.dart';
+import 'package:pocket_buddy/features/record_reminders/services/record_reminder_sync.dart';
+import 'package:pocket_buddy/features/record_reminders/services/reminder_notification_scheduler.dart';
 
 /// 記録のリマインダーの予約し直し（RecordReminderSync）のテスト。
 ///

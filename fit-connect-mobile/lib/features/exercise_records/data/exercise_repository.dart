@@ -1,9 +1,9 @@
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
-import 'package:fit_connect_mobile/features/exercise_records/models/exercise_record_model.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
-import 'package:fit_connect_mobile/shared/data/record_write.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
+import 'package:pocket_buddy/features/exercise_records/models/exercise_record_model.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
+import 'package:pocket_buddy/shared/data/record_write.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
 
 class ExerciseRepository {
   /// [client] はテストで偽のサーバーへ向けたクライアントを渡すためのもの（省略時はアプリ共通のクライアント）。

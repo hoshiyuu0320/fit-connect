@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/features/meal_records/models/meal_record_model.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_record_model.dart';
 
 /// meal_records の 1 行（PostgREST が返す形）
 Map<String, dynamic> _row({Object? aiSource, bool withAiSource = true}) => {

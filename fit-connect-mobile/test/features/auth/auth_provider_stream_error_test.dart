@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:fit_connect_mobile/features/auth/providers/auth_provider.dart';
+import 'package:pocket_buddy/features/auth/providers/auth_provider.dart';
 
 /// gotrue はトークン更新が再試行可能な失敗（ネットワーク断・5xx →
 /// AuthRetryableFetchException）のとき、セッションを消さずに onAuthStateChange へ

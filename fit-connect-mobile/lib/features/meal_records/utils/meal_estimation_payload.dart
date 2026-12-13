@@ -1,5 +1,5 @@
-import 'package:fit_connect_mobile/features/meal_records/data/meal_estimation_api.dart';
-import 'package:fit_connect_mobile/features/meal_records/models/meal_estimation_result.dart';
+import 'package:pocket_buddy/features/meal_records/data/meal_estimation_api.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_estimation_result.dart';
 
 // ============================================
 // 食事の推定（estimate-meal-nutrition の結果）を、記録に載せる形にする。

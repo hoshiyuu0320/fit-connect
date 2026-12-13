@@ -1,7 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:fit_connect_mobile/features/client_notes/models/client_note_model.dart';
-import 'package:fit_connect_mobile/features/client_notes/data/client_note_repository.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/client_notes/models/client_note_model.dart';
+import 'package:pocket_buddy/features/client_notes/data/client_note_repository.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
 
 part 'client_notes_provider.g.dart';
 

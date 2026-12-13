@@ -1,5 +1,5 @@
-import 'package:fit_connect_mobile/features/auth/models/client_model.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/features/auth/models/client_model.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 
 class GoalRepository {
   final _supabase = SupabaseService.client;

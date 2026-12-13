@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:fit_connect_mobile/features/auth/presentation/screens/login_screen.dart';
+import 'package:pocket_buddy/features/auth/presentation/screens/login_screen.dart';
 
 /// テスト用のダミーセッションを生成する（ネットワーク接続なし）
 Session _fakeSession() {

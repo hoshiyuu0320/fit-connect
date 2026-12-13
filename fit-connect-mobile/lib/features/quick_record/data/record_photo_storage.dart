@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Ref;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:fit_connect_mobile/services/storage_service.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/services/storage_service.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 
 part 'record_photo_storage.g.dart';
 

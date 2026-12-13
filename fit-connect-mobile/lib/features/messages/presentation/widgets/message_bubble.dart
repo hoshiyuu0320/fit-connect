@@ -5,18 +5,18 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/widget_previews.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/messages/models/tag_model.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/reply_quote.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/trainer_avatar.dart';
-import 'package:fit_connect_mobile/shared/storage/storage_buckets.dart';
-import 'package:fit_connect_mobile/shared/utils/trainer_name.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
-import 'package:fit_connect_mobile/shared/widgets/full_screen_image_viewer.dart';
-import 'package:fit_connect_mobile/shared/widgets/storage_image.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_text_styles.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/messages/models/tag_model.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/reply_quote.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/trainer_avatar.dart';
+import 'package:pocket_buddy/shared/storage/storage_buckets.dart';
+import 'package:pocket_buddy/shared/utils/trainer_name.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/shared/widgets/full_screen_image_viewer.dart';
+import 'package:pocket_buddy/shared/widgets/storage_image.dart';
 
 // ============================================
 // 会話の 1 件（正本 `message-screens.js` の `RecordMessage` / `CoachReply` / `DateDivider` / `ReplyTo`）

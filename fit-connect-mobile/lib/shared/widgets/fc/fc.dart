@@ -1,6 +1,6 @@
 /// FIT-CONNECT 再デザインの共通部品（接頭辞 `Fc`）。
 ///
-/// 画面側は `import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';` だけで全部品を使える。
+/// 画面側は `import 'package:pocket_buddy/shared/widgets/fc/fc.dart';` だけで全部品を使える。
 /// トークン（色・余白・文字）は `core/theme/` の `AppColors` / `AppSpacing` / `AppTextStyles` から取る。
 library;
 

@@ -3,8 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException, SupabaseClient;
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:fit_connect_mobile/features/record_reminders/data/reminder_status_repository.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
+import 'package:pocket_buddy/features/record_reminders/data/reminder_status_repository.dart';
+import 'package:pocket_buddy/features/record_reminders/models/reminder_kind.dart';
 
 import '../../../shared/fake_supabase_rest_server.dart';
 

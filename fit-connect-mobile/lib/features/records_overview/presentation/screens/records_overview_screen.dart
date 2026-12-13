@@ -6,20 +6,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
-import 'package:fit_connect_mobile/features/goals/providers/goal_provider.dart';
-import 'package:fit_connect_mobile/features/meal_records/providers/meal_records_provider.dart';
-import 'package:fit_connect_mobile/features/records_overview/models/daily_nutrition_stat.dart';
-import 'package:fit_connect_mobile/features/records_overview/presentation/widgets/overview_summary.dart';
-import 'package:fit_connect_mobile/features/records_overview/presentation/widgets/period_filter_chips.dart';
-import 'package:fit_connect_mobile/features/records_overview/providers/nutrition_trend_provider.dart';
-import 'package:fit_connect_mobile/features/weight_records/presentation/widgets/weight_format.dart';
-import 'package:fit_connect_mobile/features/weight_records/providers/weight_records_provider.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_text_styles.dart';
+import 'package:pocket_buddy/features/goals/providers/goal_provider.dart';
+import 'package:pocket_buddy/features/meal_records/providers/meal_records_provider.dart';
+import 'package:pocket_buddy/features/records_overview/models/daily_nutrition_stat.dart';
+import 'package:pocket_buddy/features/records_overview/presentation/widgets/overview_summary.dart';
+import 'package:pocket_buddy/features/records_overview/presentation/widgets/period_filter_chips.dart';
+import 'package:pocket_buddy/features/records_overview/providers/nutrition_trend_provider.dart';
+import 'package:pocket_buddy/features/weight_records/presentation/widgets/weight_format.dart';
+import 'package:pocket_buddy/features/weight_records/providers/weight_records_provider.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc_previews.dart';
 
 /// 記録画面「サマリ」タブ本体。
 ///

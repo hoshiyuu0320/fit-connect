@@ -6,12 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:fit_connect_mobile/features/auth/providers/auth_provider.dart';
-import 'package:fit_connect_mobile/features/home/providers/notification_navigation_provider.dart';
-import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
-import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
-import 'package:fit_connect_mobile/services/notification_service.dart';
-import 'package:fit_connect_mobile/services/notification_tap_dispatcher.dart';
+import 'package:pocket_buddy/features/auth/providers/auth_provider.dart';
+import 'package:pocket_buddy/features/home/providers/notification_navigation_provider.dart';
+import 'package:pocket_buddy/features/quick_record/models/record_drafts.dart';
+import 'package:pocket_buddy/features/record_reminders/services/record_reminder_sync.dart';
+import 'package:pocket_buddy/services/notification_service.dart';
+import 'package:pocket_buddy/services/notification_tap_dispatcher.dart';
 
 import '../record_reminders/fake_record_reminder_sync.dart';
 

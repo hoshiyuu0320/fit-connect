@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, debugPrint, defaultTargetPlatform;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
-import 'package:fit_connect_mobile/features/record_reminders/domain/reminder_planner.dart';
-import 'package:fit_connect_mobile/services/notification_service.dart';
+import 'package:pocket_buddy/features/record_reminders/domain/reminder_planner.dart';
+import 'package:pocket_buddy/services/notification_service.dart';
 
 /// 記録のリマインダーの通知を端末に予約する（設計 §4・§9。FLN の薄い包み。テストでは差し替える）
 abstract class ReminderNotificationScheduler {

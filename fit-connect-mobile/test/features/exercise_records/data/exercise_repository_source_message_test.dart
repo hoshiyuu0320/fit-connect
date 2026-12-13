@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:fit_connect_mobile/features/exercise_records/data/exercise_repository.dart';
-import 'package:fit_connect_mobile/features/exercise_records/models/exercise_record_model.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
+import 'package:pocket_buddy/features/exercise_records/data/exercise_repository.dart';
+import 'package:pocket_buddy/features/exercise_records/models/exercise_record_model.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
 
 import '../../../shared/fake_supabase_rest_server.dart';
 

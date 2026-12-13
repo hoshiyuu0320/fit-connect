@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/features/workout/models/workout_screen_state.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/screens/workout_screen.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/widgets/workout_completion_overlay.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/widgets/workout_progress_bar.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/workout_format.dart';
-import 'package:fit_connect_mobile/features/workout/providers/workout_provider.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/features/workout/models/workout_screen_state.dart';
+import 'package:pocket_buddy/features/workout/presentation/screens/workout_screen.dart';
+import 'package:pocket_buddy/features/workout/presentation/widgets/workout_completion_overlay.dart';
+import 'package:pocket_buddy/features/workout/presentation/widgets/workout_progress_bar.dart';
+import 'package:pocket_buddy/features/workout/presentation/workout_format.dart';
+import 'package:pocket_buddy/features/workout/providers/workout_provider.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 import '../workout_test_helpers.dart';
 

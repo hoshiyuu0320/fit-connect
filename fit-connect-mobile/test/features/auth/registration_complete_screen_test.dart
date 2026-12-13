@@ -4,12 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/auth/presentation/screens/registration_complete_screen.dart';
-import 'package:fit_connect_mobile/features/auth/providers/registration_provider.dart';
-import 'package:fit_connect_mobile/features/onboarding_flow/presentation/screens/onboarding_flow_screen.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/auth/presentation/screens/registration_complete_screen.dart';
+import 'package:pocket_buddy/features/auth/providers/registration_provider.dart';
+import 'package:pocket_buddy/features/onboarding_flow/presentation/screens/onboarding_flow_screen.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 class _FakeRegistration extends RegistrationNotifier {
   _FakeRegistration(this.initial);

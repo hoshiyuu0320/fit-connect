@@ -3,15 +3,15 @@ import 'package:flutter/widget_previews.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/meal_records/models/meal_record_model.dart';
-import 'package:fit_connect_mobile/shared/storage/storage_buckets.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
-import 'package:fit_connect_mobile/shared/widgets/full_screen_image_viewer.dart';
-import 'package:fit_connect_mobile/shared/widgets/storage_image.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_text_styles.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_record_model.dart';
+import 'package:pocket_buddy/shared/storage/storage_buckets.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/shared/widgets/full_screen_image_viewer.dart';
+import 'package:pocket_buddy/shared/widgets/storage_image.dart';
 import 'meal_type.dart';
 import 'record_date_format.dart';
 

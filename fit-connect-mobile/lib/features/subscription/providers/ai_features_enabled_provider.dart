@@ -1,4 +1,4 @@
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 

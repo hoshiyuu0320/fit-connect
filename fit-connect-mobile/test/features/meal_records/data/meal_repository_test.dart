@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
-import 'package:fit_connect_mobile/features/meal_records/data/meal_repository.dart';
-import 'package:fit_connect_mobile/shared/data/record_write.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
+import 'package:pocket_buddy/features/meal_records/data/meal_repository.dart';
+import 'package:pocket_buddy/shared/data/record_write.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
 
 import '../../../shared/fake_supabase_instance.dart';
 import '../../../shared/fake_supabase_rest_server.dart';

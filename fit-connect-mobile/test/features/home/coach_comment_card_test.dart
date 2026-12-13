@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/features/home/presentation/widgets/coach_comment_card.dart';
-import 'package:fit_connect_mobile/features/home/providers/latest_trainer_comment_provider.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/features/home/presentation/widgets/coach_comment_card.dart';
+import 'package:pocket_buddy/features/home/providers/latest_trainer_comment_provider.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 import 'home_test_support.dart';
 

@@ -3,12 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/chat_input.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/quick_action_bar.dart';
-import 'package:fit_connect_mobile/features/subscription/providers/ai_features_enabled_provider.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/chat_input.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/quick_action_bar.dart';
+import 'package:pocket_buddy/features/subscription/providers/ai_features_enabled_provider.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// 入力エリア（正本 `Composer` / `InputRow` / `ComposerTags` / `mode="form"`）
 Future<void> _pump(

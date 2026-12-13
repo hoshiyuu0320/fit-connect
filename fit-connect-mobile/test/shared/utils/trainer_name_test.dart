@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/shared/utils/trainer_name.dart';
+import 'package:pocket_buddy/shared/utils/trainer_name.dart';
 
 void main() {
   group('trainerDisplayName', () {

@@ -1,4 +1,4 @@
-import 'package:fit_connect_mobile/services/storage_service.dart';
+import 'package:pocket_buddy/services/storage_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

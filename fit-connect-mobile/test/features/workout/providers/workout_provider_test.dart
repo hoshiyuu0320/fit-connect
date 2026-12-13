@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/features/record_reminders/services/record_reminder_sync.dart';
-import 'package:fit_connect_mobile/features/workout/data/workout_repository.dart';
-import 'package:fit_connect_mobile/features/workout/models/actual_set_model.dart';
-import 'package:fit_connect_mobile/features/workout/models/workout_assignment_exercise_model.dart';
-import 'package:fit_connect_mobile/features/workout/models/workout_assignment_model.dart';
-import 'package:fit_connect_mobile/features/workout/models/workout_screen_state.dart';
-import 'package:fit_connect_mobile/features/workout/providers/workout_provider.dart';
+import 'package:pocket_buddy/features/record_reminders/services/record_reminder_sync.dart';
+import 'package:pocket_buddy/features/workout/data/workout_repository.dart';
+import 'package:pocket_buddy/features/workout/models/actual_set_model.dart';
+import 'package:pocket_buddy/features/workout/models/workout_assignment_exercise_model.dart';
+import 'package:pocket_buddy/features/workout/models/workout_assignment_model.dart';
+import 'package:pocket_buddy/features/workout/models/workout_screen_state.dart';
+import 'package:pocket_buddy/features/workout/providers/workout_provider.dart';
 
 import '../../record_reminders/fake_record_reminder_sync.dart';
 

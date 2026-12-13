@@ -2,14 +2,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/widgets/workout_sheet_handle.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/workout_format.dart';
-import 'package:fit_connect_mobile/shared/utils/trainer_name.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_text_styles.dart';
+import 'package:pocket_buddy/features/workout/presentation/widgets/workout_sheet_handle.dart';
+import 'package:pocket_buddy/features/workout/presentation/workout_format.dart';
+import 'package:pocket_buddy/shared/utils/trainer_name.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc_previews.dart';
 
 /// 完了の報告シートの背景（スクリム）。正本 `ReportSheet` の rgba(0,0,0,.32)
 const Color _kReportScrim = Color(0x52000000);

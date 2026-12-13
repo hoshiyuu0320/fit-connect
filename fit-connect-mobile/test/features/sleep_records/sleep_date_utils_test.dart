@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/features/sleep_records/data/sleep_date_utils.dart';
+import 'package:pocket_buddy/features/sleep_records/data/sleep_date_utils.dart';
 
 void main() {
   group('jstDateKey', () {

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/features/records_overview/models/daily_nutrition_stat.dart';
-import 'package:fit_connect_mobile/features/records_overview/presentation/widgets/overview_summary.dart';
+import 'package:pocket_buddy/features/records_overview/models/daily_nutrition_stat.dart';
+import 'package:pocket_buddy/features/records_overview/presentation/widgets/overview_summary.dart';
 
 import 'records_test_fixtures.dart';
 

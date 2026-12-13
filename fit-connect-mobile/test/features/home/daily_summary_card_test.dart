@@ -7,16 +7,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/home/presentation/widgets/daily_summary_card.dart';
-import 'package:fit_connect_mobile/features/record_streak/data/record_streak_repository.dart';
-import 'package:fit_connect_mobile/features/record_streak/domain/record_streak_view.dart';
-import 'package:fit_connect_mobile/features/record_streak/models/record_streak_status.dart';
-import 'package:fit_connect_mobile/features/record_streak/providers/record_streak_provider.dart';
-import 'package:fit_connect_mobile/features/sleep_records/models/sleep_record_model.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/widgets/wakeup_rating_selector.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/home/presentation/widgets/daily_summary_card.dart';
+import 'package:pocket_buddy/features/record_streak/data/record_streak_repository.dart';
+import 'package:pocket_buddy/features/record_streak/domain/record_streak_view.dart';
+import 'package:pocket_buddy/features/record_streak/models/record_streak_status.dart';
+import 'package:pocket_buddy/features/record_streak/providers/record_streak_provider.dart';
+import 'package:pocket_buddy/features/sleep_records/models/sleep_record_model.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/widgets/wakeup_rating_selector.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 import '../record_streak/fake_record_streak_repository.dart';
 import 'home_test_support.dart';

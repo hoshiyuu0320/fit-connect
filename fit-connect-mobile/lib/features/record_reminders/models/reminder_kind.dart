@@ -1,4 +1,4 @@
-import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
+import 'package:pocket_buddy/features/quick_record/models/record_drafts.dart';
 
 /// 記録のリマインダーの項目（設計 §3・§5）。
 ///

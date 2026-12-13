@@ -3,15 +3,15 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_spacing.dart';
-import 'package:fit_connect_mobile/core/theme/app_text_styles.dart';
-import 'package:fit_connect_mobile/features/sleep_records/data/sleep_date_utils.dart';
-import 'package:fit_connect_mobile/features/sleep_records/models/sleep_record_model.dart';
-import 'package:fit_connect_mobile/features/sleep_records/providers/sleep_records_provider.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/widgets/sleep_text_action.dart';
-import 'package:fit_connect_mobile/features/sleep_records/presentation/widgets/wakeup_rating_selector.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc_previews.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_text_styles.dart';
+import 'package:pocket_buddy/features/sleep_records/data/sleep_date_utils.dart';
+import 'package:pocket_buddy/features/sleep_records/models/sleep_record_model.dart';
+import 'package:pocket_buddy/features/sleep_records/providers/sleep_records_provider.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/widgets/sleep_text_action.dart';
+import 'package:pocket_buddy/features/sleep_records/presentation/widgets/wakeup_rating_selector.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc_previews.dart';
 
 /// 寝起きの良さ（WakeupRating）を記録する共通ボトムシート。
 ///

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:health/health.dart';
-import 'package:fit_connect_mobile/features/health/data/health_repository.dart';
+import 'package:pocket_buddy/features/health/data/health_repository.dart';
 
 @GenerateMocks([Health])
 import 'health_repository_test.mocks.dart';

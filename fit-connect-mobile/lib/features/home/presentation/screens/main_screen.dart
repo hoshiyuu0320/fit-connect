@@ -2,22 +2,22 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fit_connect_mobile/features/consent/presentation/consent_dialog.dart';
-import 'package:fit_connect_mobile/features/home/presentation/screens/home_screen.dart';
-import 'package:fit_connect_mobile/features/home/providers/notification_navigation_provider.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/screens/message_screen.dart';
-import 'package:fit_connect_mobile/features/home/presentation/screens/records_screen.dart';
-import 'package:fit_connect_mobile/features/quick_record/models/record_drafts.dart';
-import 'package:fit_connect_mobile/features/quick_record/presentation/exercise_record_sheet.dart';
-import 'package:fit_connect_mobile/features/quick_record/presentation/meal_record_sheet.dart';
-import 'package:fit_connect_mobile/features/quick_record/presentation/weight_record_sheet.dart';
-import 'package:fit_connect_mobile/features/quick_record/presentation/widgets/record_sheet_frame.dart';
-import 'package:fit_connect_mobile/features/settings/presentation/screens/settings_screen.dart';
-import 'package:fit_connect_mobile/features/messages/providers/messages_provider.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/screens/workout_screen.dart';
-import 'package:fit_connect_mobile/features/health/providers/health_provider.dart';
-import 'package:fit_connect_mobile/features/health/providers/health_sync_provider.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/features/consent/presentation/consent_dialog.dart';
+import 'package:pocket_buddy/features/home/presentation/screens/home_screen.dart';
+import 'package:pocket_buddy/features/home/providers/notification_navigation_provider.dart';
+import 'package:pocket_buddy/features/messages/presentation/screens/message_screen.dart';
+import 'package:pocket_buddy/features/home/presentation/screens/records_screen.dart';
+import 'package:pocket_buddy/features/quick_record/models/record_drafts.dart';
+import 'package:pocket_buddy/features/quick_record/presentation/exercise_record_sheet.dart';
+import 'package:pocket_buddy/features/quick_record/presentation/meal_record_sheet.dart';
+import 'package:pocket_buddy/features/quick_record/presentation/weight_record_sheet.dart';
+import 'package:pocket_buddy/features/quick_record/presentation/widgets/record_sheet_frame.dart';
+import 'package:pocket_buddy/features/settings/presentation/screens/settings_screen.dart';
+import 'package:pocket_buddy/features/messages/providers/messages_provider.dart';
+import 'package:pocket_buddy/features/workout/presentation/screens/workout_screen.dart';
+import 'package:pocket_buddy/features/health/providers/health_provider.dart';
+import 'package:pocket_buddy/features/health/providers/health_sync_provider.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 class MainScreen extends ConsumerStatefulWidget {

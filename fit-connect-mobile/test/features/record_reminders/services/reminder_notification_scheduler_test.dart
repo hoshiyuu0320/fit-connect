@@ -4,9 +4,9 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-import 'package:fit_connect_mobile/features/record_reminders/domain/reminder_planner.dart';
-import 'package:fit_connect_mobile/features/record_reminders/models/reminder_kind.dart';
-import 'package:fit_connect_mobile/features/record_reminders/services/reminder_notification_scheduler.dart';
+import 'package:pocket_buddy/features/record_reminders/domain/reminder_planner.dart';
+import 'package:pocket_buddy/features/record_reminders/models/reminder_kind.dart';
+import 'package:pocket_buddy/features/record_reminders/services/reminder_notification_scheduler.dart';
 
 /// FlnReminderNotificationScheduler のテスト。
 ///

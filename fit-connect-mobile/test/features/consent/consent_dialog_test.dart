@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/consent/data/consent_repository.dart';
-import 'package:fit_connect_mobile/features/consent/presentation/consent_dialog.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/consent/data/consent_repository.dart';
+import 'package:pocket_buddy/features/consent/presentation/consent_dialog.dart';
 
 /// Supabaseへ接続しないテスト用のFake Repository
 class _FakeConsentRepository extends ConsentRepository {

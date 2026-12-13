@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/features/settings/providers/notification_preferences_provider.dart';
+import 'package:pocket_buddy/features/settings/providers/notification_preferences_provider.dart';
 
 /// 通知設定の種別・状態のテスト。
 ///

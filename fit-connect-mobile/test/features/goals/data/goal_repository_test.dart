@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/features/goals/data/goal_repository.dart';
+import 'package:pocket_buddy/features/goals/data/goal_repository.dart';
 
 import '../../../shared/fake_supabase_instance.dart';
 

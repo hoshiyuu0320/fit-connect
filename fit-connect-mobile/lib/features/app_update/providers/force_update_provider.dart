@@ -1,6 +1,6 @@
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:fit_connect_mobile/features/app_update/data/app_config_repository.dart';
+import 'package:pocket_buddy/features/app_update/data/app_config_repository.dart';
 
 part 'force_update_provider.g.dart';
 

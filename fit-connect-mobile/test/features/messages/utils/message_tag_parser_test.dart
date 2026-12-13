@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/features/messages/utils/message_tag_parser.dart';
+import 'package:pocket_buddy/features/messages/utils/message_tag_parser.dart';
 
 void main() {
   group('parseMessageTags', () {

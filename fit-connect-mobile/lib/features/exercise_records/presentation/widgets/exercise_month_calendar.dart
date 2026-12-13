@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/meal_records/presentation/widgets/record_month_card.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/meal_records/presentation/widgets/record_month_card.dart';
 
 /// 運動の月カレンダー。運動した日（記録とプランの完了）に単色の点を付ける。
 ///

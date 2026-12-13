@@ -4,9 +4,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/features/meal_records/data/meal_estimation_api.dart';
-import 'package:fit_connect_mobile/features/meal_records/models/meal_estimation_result.dart';
-import 'package:fit_connect_mobile/features/meal_records/utils/meal_estimation_payload.dart';
+import 'package:pocket_buddy/features/meal_records/data/meal_estimation_api.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_estimation_result.dart';
+import 'package:pocket_buddy/features/meal_records/utils/meal_estimation_payload.dart';
 
 /// 推定の結果（合計は確認の画面で直した値: 推定は 640 kcal、直して 700 kcal）
 const _estimation = MealEstimationResult(

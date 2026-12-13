@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/auth/providers/registration_provider.dart';
-import 'package:fit_connect_mobile/features/health/providers/health_provider.dart';
-import 'package:fit_connect_mobile/features/onboarding_flow/presentation/widgets/onboarding_step_page.dart';
-import 'package:fit_connect_mobile/features/onboarding_flow/providers/onboarding_flow_provider.dart';
-import 'package:fit_connect_mobile/services/notification_service.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/auth/providers/registration_provider.dart';
+import 'package:pocket_buddy/features/health/providers/health_provider.dart';
+import 'package:pocket_buddy/features/onboarding_flow/presentation/widgets/onboarding_step_page.dart';
+import 'package:pocket_buddy/features/onboarding_flow/providers/onboarding_flow_provider.dart';
+import 'package:pocket_buddy/services/notification_service.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 /// オンボーディング後段フロー（登録完了画面の「トレーニングを始める」から起動）

@@ -1,4 +1,4 @@
-# fit_connect_mobile
+# pocket_buddy
 
 FIT-CONNECT のクライアント向け Flutter アプリ。
 

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/features/quick_record/data/meal_estimator.dart';
+import 'package:pocket_buddy/features/quick_record/data/meal_estimator.dart';
 
 import '../fakes.dart';
 

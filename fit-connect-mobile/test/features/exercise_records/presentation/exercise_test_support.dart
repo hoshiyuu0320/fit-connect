@@ -4,19 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/features/exercise_records/data/exercise_repository.dart';
-import 'package:fit_connect_mobile/features/exercise_records/models/exercise_record_model.dart';
-import 'package:fit_connect_mobile/features/exercise_records/providers/exercise_records_provider.dart';
-import 'package:fit_connect_mobile/features/messages/utils/message_tag_parser.dart';
-import 'package:fit_connect_mobile/features/workout/data/workout_repository.dart';
-import 'package:fit_connect_mobile/features/workout/models/workout_assignment_exercise_model.dart';
-import 'package:fit_connect_mobile/features/workout/models/workout_assignment_model.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/workout_completion_message.dart';
-import 'package:fit_connect_mobile/features/workout/providers/workout_provider.dart';
-import 'package:fit_connect_mobile/shared/data/record_write.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/exercise_records/data/exercise_repository.dart';
+import 'package:pocket_buddy/features/exercise_records/models/exercise_record_model.dart';
+import 'package:pocket_buddy/features/exercise_records/providers/exercise_records_provider.dart';
+import 'package:pocket_buddy/features/messages/utils/message_tag_parser.dart';
+import 'package:pocket_buddy/features/workout/data/workout_repository.dart';
+import 'package:pocket_buddy/features/workout/models/workout_assignment_exercise_model.dart';
+import 'package:pocket_buddy/features/workout/models/workout_assignment_model.dart';
+import 'package:pocket_buddy/features/workout/presentation/workout_completion_message.dart';
+import 'package:pocket_buddy/features/workout/providers/workout_provider.dart';
+import 'package:pocket_buddy/shared/data/record_write.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
 
 /// 運動の画面テスト用の偽リポジトリ（Supabase に出ない）。本物と同じ向きで期間を絞る。
 class FakeExerciseRepository implements ExerciseRepository {

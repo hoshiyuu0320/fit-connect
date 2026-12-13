@@ -1,9 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/shared/storage/signed_url_cache.dart';
-import 'package:fit_connect_mobile/shared/storage/storage_value_resolver.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/shared/storage/signed_url_cache.dart';
+import 'package:pocket_buddy/shared/storage/storage_value_resolver.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 /// Supabase Storage の画像を署名 URL に解決して表示する共通ウィジェット。

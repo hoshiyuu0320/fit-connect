@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/widgets/workout_completion_overlay.dart';
-import 'package:fit_connect_mobile/features/workout/presentation/widgets/workout_sheet_handle.dart';
-import 'package:fit_connect_mobile/shared/widgets/fc/fc.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/features/workout/presentation/widgets/workout_completion_overlay.dart';
+import 'package:pocket_buddy/features/workout/presentation/widgets/workout_sheet_handle.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 import '../workout_test_helpers.dart';
 

@@ -6,8 +6,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:fit_connect_mobile/features/auth/data/dev_login_config.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/features/auth/data/dev_login_config.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 
 class AuthRepository {
   final SupabaseClient _client = SupabaseService.client;
