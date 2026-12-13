@@ -3,7 +3,7 @@
 **作成日**: 2025年12月30日
 **バージョン**: 3.9
 **進捗状況**: 全体 99% 完了
-**最終更新**: 2026年10月12日 - FCモノグラムのアプリアイコンを適用（iOS / Android）
+**最終更新**: 2026年12月13日 - Pocket Buddy のポケットアイコンに差し替え（iOS / Android、通知アイコンを含む）
 
 ---
 
@@ -184,6 +184,20 @@
 ---
 
 ## 最新の変更履歴
+
+### 2026年12月13日
+
+#### 21. Pocket Buddy のアプリアイコンに差し替え
+
+**ブランチ**: `feature/pocket-buddy-app-icon`（`develop/1.0.0` から分岐）
+**詳細**: [アプリアイコン制作・再生成手順](2026-10-12-app-icon.md)
+
+- アプリ名の変更（Pocket Buddy）に合わせて、FC モノグラムを「ポケットから吹き出しが顔を出す」アイコンに差し替えた。ライトグレーの背景、ティールのポケット、ミントの吹き出しの3色で、ポケットの中央にハートと波形を入れている
+- `assets/branding/fit-connect-app-icon.png` を新しい 1024×1024 の不透明マスターに置き換えた。生成スクリプトが参照するため、ファイル名は変えていない
+- iOS AppIcon 15 PNG と Android launcher 5 PNG を、新しいマスターから作り直した。作業環境で `sips` を使えなかったため、`tool/generate_app_icons.py` ではなく Pillow の LANCZOS で縮小した
+- Android 通知アイコン `ic_stat_fit_connect.xml` を、白い吹き出し・ポケット・ハートのシルエットに変更した。ファイル名と参照元は変えていない
+
+**検証**: 21 PNG のサイズ・不透明性、マスターと 29〜180px 画像の目視、通知用 drawable の XML と 24〜96px の形（SVG として描画）の目視、`git diff --check` は成功。`tool/generate_app_icons.py` での再生成、iOS `actool`、Android `aapt2`、`flutter test`、アプリ全体のビルド、iOS Simulator / Android Emulator での表示確認は未実施。
 
 ### 2026年10月12日
 
@@ -1384,4 +1398,4 @@ supabase/
 
 ---
 
-**最終更新**: 2026年10月12日 - FCモノグラムのアプリアイコンを適用（iOS / Android）
+**最終更新**: 2026年12月13日 - Pocket Buddy のポケットアイコンに差し替え（iOS / Android、通知アイコンを含む）
