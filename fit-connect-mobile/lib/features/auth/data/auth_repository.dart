@@ -6,6 +6,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:pocket_buddy/features/auth/data/auth_links.dart';
 import 'package:pocket_buddy/features/auth/data/dev_login_config.dart';
 import 'package:pocket_buddy/services/supabase_service.dart';
 
@@ -24,6 +25,48 @@ class AuthRepository {
       email: email,
       emailRedirectTo: 'fitconnectmobile://login-callback',
     );
+  }
+
+  /// メールアドレス+パスワードでログイン（App Store 審査用アカウント等）。
+  /// 成功時の画面遷移は onAuthStateChange（signedIn）側で行う。
+  Future<AuthResponse> signInWithPassword({
+    required String email,
+    required String password,
+  }) {
+    return _client.auth.signInWithPassword(email: email, password: password);
+  }
+
+  /// パスワード再設定メールを送る。リンク先は Web の再設定ページ。
+  ///
+  /// アプリ本体の認証クライアントは PKCE フローのため、そのまま
+  /// `resetPasswordForEmail` を呼ぶと `?code=...` 付きのリンクになり、
+  /// code_verifier を持つこの端末でしか交換できない（Web ページでは使えない）。
+  /// そこでこの呼び出しだけ implicit フローの使い捨てクライアントで送る
+  /// （code_challenge を送らない → リンクは `#access_token=...&type=recovery`）。
+  /// セッションは持たない・保存しないので、アプリのログイン状態には影響しない。
+  Future<void> sendPasswordResetEmail(String email) async {
+    final supabaseUrl = SupabaseService.supabaseUrl;
+    final anonKey = SupabaseService.supabaseAnonKey;
+    if (supabaseUrl == null || anonKey == null) {
+      throw StateError('Supabase が初期化されていません');
+    }
+    final recoveryClient = GoTrueClient(
+      url: '$supabaseUrl/auth/v1',
+      headers: {
+        'apikey': anonKey,
+        'Authorization': 'Bearer $anonKey',
+      },
+      flowType: AuthFlowType.implicit,
+      autoRefreshToken: false,
+    );
+    try {
+      await recoveryClient.resetPasswordForEmail(
+        email,
+        redirectTo: AuthLinks.passwordResetUrl,
+      );
+    } finally {
+      recoveryClient.dispose();
+    }
   }
 
   /// 開発用テストログイン（メール+パスワード）。

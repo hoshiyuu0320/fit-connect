@@ -721,6 +721,15 @@
   - 分かっている限界: 完了とメッセージの送信の日付がまたぐと、その記録は除かれない（二重のまま）。同じ日に完了報告が2件あり、片方のプランだけを消すと、2件とも除かれる
 ---
 
+- [ ] **8.13 パスワード再設定リンクの戻り先が無く再設定できない（#164）・モバイルのパスワードログイン** — 🚧 PR 作成済み（fix/password-reset-flow、未マージ）。Web・Mobile（DB・Edge Function の変更は無い）
+  - 事実: 再設定メールのリンクが Site URL のトップに戻るだけで、再設定画面が無かった。Web・アプリとも「パスワードを忘れた場合」の導線が無く、アプリには本番のパスワードログインが無い（App Store 審査のテストアカウントでログインできない）
+  - 直し方:
+    - Web に `/forgot-password`（メール入力）と `/reset-password`（URL フラグメントの `access_token`・`type=recovery` を `setSession` → 新しいパスワードを `updateUser` → ローカルでサインアウト）を追加。`?code=`・`?token_hash=` も受ける。ログイン画面の「パスワードをお忘れですか？」から遷移
+    - 再設定メールの要求は、Web・アプリとも implicit フローの使い捨てクライアントで送る（本体のクライアントは PKCE で、`?code=` のリンクは要求した端末でしか交換できないため）。`redirectTo` は `https://pocket-buddy.app/reset-password`
+    - アプリのログイン画面に「パスワードでログイン」（メール＋パスワード）と「パスワードを忘れた場合」画面を追加。OTP・Apple・Google・開発用ログインはそのまま
+  - リリース前に Supabase 側で必要: Redirect URLs に `https://pocket-buddy.app/reset-password` を追加、Site URL を `https://pocket-buddy.app` に更新、再設定メールの件名・本文を Pocket Buddy 表記に
+  - 確認: Web は tsc 0 件・lint 0 エラー・vitest 713 件 PASS、ヘッドレス Chrome で導線・入力チェック・期限切れ・再設定フォームの表示を確認。Mobile は analyze に新しい指摘なし・`flutter test` 2437 件 PASS、iOS シミュレータで live テストを動かし画面を確認
+
 ## フェーズ9: トレーナー介入機能
 
 **目的**: 「データが見られる」から「見に行くきっかけがある」へ。トレーナー価値の核

@@ -17,6 +17,7 @@ export default function robots(): MetadataRoute.Robots {
           '/schedule',
           '/settings',
           '/workoutplan',
+          '/reset-password',
         ],
       },
     ],

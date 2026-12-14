@@ -5,12 +5,23 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 class SupabaseService {
   static SupabaseClient get client => Supabase.instance.client;
 
+  static String? _supabaseUrl;
+  static String? _supabaseAnonKey;
+
+  /// 初期化時に使った Supabase の URL（未初期化なら null）
+  static String? get supabaseUrl => _supabaseUrl;
+
+  /// 初期化時に使った anon key（未初期化なら null）
+  static String? get supabaseAnonKey => _supabaseAnonKey;
+
   static Future<void> initialize() async {
     // 環境変数読み込み
     await dotenv.load(fileName: "assets/.env");
 
     final supabaseUrl = dotenv.env['SUPABASE_URL']!;
     final supabaseAnonKey = dotenv.env['SUPABASE_ANON_KEY']!;
+    _supabaseUrl = supabaseUrl;
+    _supabaseAnonKey = supabaseAnonKey;
 
     await Supabase.initialize(
       url: supabaseUrl,
