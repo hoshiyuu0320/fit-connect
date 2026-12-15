@@ -50,7 +50,7 @@ export default function SignUpPage() {
             const res = await fetch('/api/trainers/create', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ name: fullName }),
+              body: JSON.stringify({ userId, name: fullName, email }),
             })
             if (!res.ok) {
               const errorData = await res.json()
