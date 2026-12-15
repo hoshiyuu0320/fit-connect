@@ -133,12 +133,12 @@ export default function LoginPage() {
 
                     {/* Forgot password */}
                     <div className="mt-6 text-center">
-                        <button
-                            type="button"
+                        <Link
+                            href="/forgot-password"
                             className="text-sm text-[#14B8A6] hover:text-[#0D9488] transition-colors cursor-pointer"
                         >
                             パスワードをお忘れですか？
-                        </button>
+                        </Link>
                     </div>
                 </div>
 

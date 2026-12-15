@@ -1130,3 +1130,13 @@
 ### 既存の行を整える migration は、当てる前に本番で対象の行を数える
 - 5.14 の migration の「既存の行の整理」（元のメッセージの参照をそろえる）は、当てる前に同じ条件で本番の行を読み取りで数えた（0 件）。0 件でなければ、行を見てから当てるかを決める
 - 行を書き換えるときは `set_updated_at` を止めて `updated_at` を動かさない（毎朝の検知〈`client_activity_snapshot`〉が、体重・睡眠の `updated_at` を同期の痕跡に使う）
+
+## パスワード再設定（#164、2026-12-15）で得た知見
+
+### PKCE のクライアントで送った再設定メールは、ほかの端末・アプリで開けない
+- Web の `createBrowserClient`（@supabase/ssr）と `supabase_flutter` の既定は PKCE。`resetPasswordForEmail` を本体のクライアントで呼ぶと、リンクは `?code=` 付きになり、code_verifier を持つ要求した側（同じブラウザ・同じアプリ）でしか交換できない。アプリから要求したリンクを Web で開く、PC で要求したリンクをスマホで開く、のどちらも失敗する
+- 再設定メールの要求だけ implicit フローの使い捨てクライアント（JS: `createClient(..., { auth: { flowType: 'implicit', persistSession: false } })`、Dart: `GoTrueClient(flowType: AuthFlowType.implicit)`）で送ると、リンクは `#access_token=...&type=recovery` になり、どこで開いても使える
+- PKCE のブラウザクライアントは implicit のフラグメントを自動では取り込まない（"Not a valid PKCE flow url"）。ページでフラグメントを読んで `setSession` し、`history.replaceState` で URL からトークンを消す
+
+### ヘッドレス Chrome の `--virtual-time-budget` では supabase-js の認証の待ちが進まないことがある
+- `getSession` を待つページが「確認しています...」のまま止まった。実時間で動かす（CDP で開いて数秒待つ）と正しく進んだ。仮想時間で止まったら、まず実時間で確かめる
