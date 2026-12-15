@@ -5,15 +5,14 @@ import type { TicketTemplate } from '@/types/client'
 import { TICKET_TYPE_OPTIONS } from '@/types/client'
 import { TemplateFormModal } from './TemplateFormModal'
 import { DeleteTemplateDialog } from './DeleteTemplateDialog'
-import { LayoutGrid, Clock, Calendar } from 'lucide-react'
+import { LayoutGrid, Clock, Calendar, Banknote } from 'lucide-react'
 
 interface TemplateListProps {
   templates: TicketTemplate[]
-  trainerId: string
   onRefetch: () => void
 }
 
-export function TemplateList({ templates, trainerId, onRefetch }: TemplateListProps) {
+export function TemplateList({ templates, onRefetch }: TemplateListProps) {
   const [createOpen, setCreateOpen] = useState(false)
   const [editTemplate, setEditTemplate] = useState<TicketTemplate | null>(null)
   const [deleteTemplate, setDeleteTemplate] = useState<TicketTemplate | null>(null)
@@ -92,8 +91,8 @@ export function TemplateList({ templates, trainerId, onRefetch }: TemplateListPr
                   )}
                 </div>
 
-                {/* 回数/有効期間 */}
-                <div className="flex items-center gap-4">
+                {/* 回数/有効期間/価格 */}
+                <div className="flex items-center gap-4 flex-wrap">
                   <span className="flex items-center gap-1.5 text-sm" style={{ color: '#475569' }}>
                     <Clock size={14} style={{ color: '#94A3B8' }} />
                     {template.total_sessions}回
@@ -102,6 +101,12 @@ export function TemplateList({ templates, trainerId, onRefetch }: TemplateListPr
                     <Calendar size={14} style={{ color: '#94A3B8' }} />
                     {template.valid_months}ヶ月有効
                   </span>
+                  {template.price_yen != null && (
+                    <span className="flex items-center gap-1.5 text-sm tabular-nums" style={{ color: '#475569' }}>
+                      <Banknote size={14} style={{ color: '#94A3B8' }} />
+                      ¥{template.price_yen.toLocaleString('ja-JP')}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -179,7 +184,6 @@ export function TemplateList({ templates, trainerId, onRefetch }: TemplateListPr
         open={createOpen}
         onOpenChange={setCreateOpen}
         template={null}
-        trainerId={trainerId}
         onSaved={onRefetch}
       />
 
@@ -187,7 +191,6 @@ export function TemplateList({ templates, trainerId, onRefetch }: TemplateListPr
         open={!!editTemplate}
         onOpenChange={(open) => !open && setEditTemplate(null)}
         template={editTemplate}
-        trainerId={trainerId}
         onSaved={onRefetch}
       />
 

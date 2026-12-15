@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fit_connect_mobile/features/sleep_records/providers/morning_dialog_provider.dart';
+import 'package:pocket_buddy/features/sleep_records/providers/morning_dialog_provider.dart';
 
 void main() {
   group('shouldShowMorningDialog', () {

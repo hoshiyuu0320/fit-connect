@@ -4,7 +4,7 @@ import type { WeightRecord } from '@/types/client'
 export const getWeightRecords = async (clientId: string): Promise<WeightRecord[]> => {
   const { data, error } = await supabase
     .from('weight_records')
-    .select('id, client_id, weight, notes, recorded_at, messages(image_urls)')
+    .select('id, client_id, weight, notes, recorded_at, source, messages(image_urls)')
     .eq('client_id', clientId)
     .order('recorded_at', { ascending: true })
 
@@ -21,6 +21,7 @@ export const getWeightRecords = async (clientId: string): Promise<WeightRecord[]
     weight: row.weight,
     notes: row.notes,
     recorded_at: row.recorded_at,
+    source: row.source,
     image_urls: row.messages?.image_urls ?? null,
   }))
 }

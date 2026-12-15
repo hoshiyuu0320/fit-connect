@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:fit_connect_mobile/features/health/providers/health_provider.dart';
-import 'package:fit_connect_mobile/features/sleep_records/data/sleep_date_utils.dart';
-import 'package:fit_connect_mobile/features/sleep_records/providers/sleep_records_provider.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/features/health/providers/health_provider.dart';
+import 'package:pocket_buddy/features/sleep_records/data/sleep_date_utils.dart';
+import 'package:pocket_buddy/features/sleep_records/providers/sleep_records_provider.dart';
 
 part 'morning_dialog_provider.g.dart';
 
@@ -28,11 +31,34 @@ bool shouldShowMorningDialog({
   return true;
 }
 
+/// 朝ダイアログ判定を安全に読み取る。
+/// - 読み取り中は listenManual で購読を保持し、autoDispose による途中破棄を防ぐ
+/// - それでも dispose された場合（画面破棄・invalidate 時）や判定不能時は false（表示しない）
+Future<bool> readMorningDialogDecision(WidgetRef ref) async {
+  final sub = ref.listenManual(morningDialogProvider, (_, __) {});
+  try {
+    return await ref.read(morningDialogProvider.future);
+  } on StateError {
+    // dispose during loading: 判定を破棄して非表示扱い
+    return false;
+  } catch (e) {
+    debugPrint('[MorningDialog] 判定読み取りエラー: $e');
+    return false;
+  } finally {
+    sub.close(); // close() は冪等（widget破棄で既にcloseされていても安全）
+  }
+}
+
 /// 朝ダイアログ表示制御 Provider
 @riverpod
 class MorningDialog extends _$MorningDialog {
   @override
   Future<bool> build() async {
+    // 多層防御: client 未取得（新規登録フロー中・未ログイン等）は表示しない。
+    // app.dart 側のガードと合わせて、登録フロー画面への誤表示を防ぐ。
+    final clientId = ref.watch(currentClientIdProvider);
+    if (clientId == null) return false;
+
     final settings = await ref.watch(healthSettingsProvider.future);
 
     final today = await ref.watch(todaySleepRecordProvider.future);

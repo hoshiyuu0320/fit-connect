@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/features/auth/providers/registration_provider.dart';
-import 'package:fit_connect_mobile/features/auth/presentation/screens/trainer_confirm_screen.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/features/auth/providers/registration_provider.dart';
+import 'package:pocket_buddy/features/auth/presentation/screens/trainer_confirm_screen.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 class QrScanScreen extends ConsumerStatefulWidget {
@@ -56,7 +56,6 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('無効なQRコードです。トレーナーのQRコードをスキャンしてください。'),
-            backgroundColor: AppColors.rose800,
           ),
         );
         setState(() {
@@ -77,7 +76,6 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('トレーナーが見つかりませんでした。QRコードを確認してください。'),
-          backgroundColor: AppColors.rose800,
         ),
       );
       setState(() {
@@ -111,6 +109,7 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen> {
         title: const Text('QRコードをスキャン'),
         actions: [
           IconButton(
+            tooltip: _torchEnabled ? 'ライトを消す' : 'ライトをつける',
             icon: Icon(
               _torchEnabled ? LucideIcons.zapOff : LucideIcons.zap,
               color: _torchEnabled ? AppColors.amber100 : Colors.white,

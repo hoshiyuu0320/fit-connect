@@ -1,8 +1,8 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:fit_connect_mobile/features/exercise_records/models/exercise_record_model.dart';
-import 'package:fit_connect_mobile/features/exercise_records/data/exercise_repository.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
+import 'package:pocket_buddy/features/exercise_records/models/exercise_record_model.dart';
+import 'package:pocket_buddy/features/exercise_records/data/exercise_repository.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
 
 part 'exercise_records_provider.g.dart';
 
@@ -33,68 +33,6 @@ class ExerciseRecords extends _$ExerciseRecords {
       startDate: startDate,
       endDate: endDate,
     );
-  }
-
-  /// 運動記録を追加
-  Future<void> addRecord({
-    required String exerciseType,
-    String? memo,
-    List<String>? images,
-    int? duration,
-    double? distance,
-    double? calories,
-    DateTime? recordedAt,
-  }) async {
-    final clientId = ref.read(currentClientIdProvider);
-    if (clientId == null) throw Exception('Client not found');
-
-    final repository = ref.read(exerciseRepositoryProvider);
-    await repository.createExerciseRecord(
-      clientId: clientId,
-      exerciseType: exerciseType,
-      memo: memo,
-      images: images,
-      duration: duration,
-      distance: distance,
-      calories: calories,
-      recordedAt: recordedAt,
-    );
-
-    ref.invalidateSelf();
-  }
-
-  /// 運動記録を更新
-  Future<void> updateRecord({
-    required String id,
-    String? exerciseType,
-    String? memo,
-    List<String>? images,
-    int? duration,
-    double? distance,
-    double? calories,
-    DateTime? recordedAt,
-  }) async {
-    final repository = ref.read(exerciseRepositoryProvider);
-    await repository.updateExerciseRecord(
-      id: id,
-      exerciseType: exerciseType,
-      memo: memo,
-      images: images,
-      duration: duration,
-      distance: distance,
-      calories: calories,
-      recordedAt: recordedAt,
-    );
-
-    ref.invalidateSelf();
-  }
-
-  /// 運動記録を削除
-  Future<void> deleteRecord(String id) async {
-    final repository = ref.read(exerciseRepositoryProvider);
-    await repository.deleteExerciseRecord(id);
-
-    ref.invalidateSelf();
   }
 }
 

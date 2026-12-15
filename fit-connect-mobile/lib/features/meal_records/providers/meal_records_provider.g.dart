@@ -226,7 +226,7 @@ class _MealRecordCountsProviderElement
   DateTime get endDate => (origin as MealRecordCountsProvider).endDate;
 }
 
-String _$mealRecordsHash() => r'f5af3386d16c6618a91503ca5456d0bed5b547c3';
+String _$mealRecordsHash() => r'ee76bcd22f9a739ece11c10246d6b0a704dae191';
 
 abstract class _$MealRecords
     extends BuildlessAutoDisposeAsyncNotifier<List<MealRecord>> {

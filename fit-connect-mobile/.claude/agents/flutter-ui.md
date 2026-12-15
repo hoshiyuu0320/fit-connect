@@ -35,8 +35,8 @@ Flutter/Dart UIコンポーネントの作成・改修を専門とするエー�
 必ず `AppColors` と `AppTheme` を使用する:
 
 ```dart
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
 ```
 
 主要カラー:

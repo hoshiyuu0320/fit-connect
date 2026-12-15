@@ -7,7 +7,7 @@ part of 'registration_provider.dart';
 // **************************************************************************
 
 String _$registrationNotifierHash() =>
-    r'b90b19beef657eccc0a8d5efaa84b24079bd73ed';
+    r'c7c0ab75f17041acb75970c4e8ccf2eb8a83f396';
 
 /// 登録フロー中の状態を管理するProvider
 /// keepAlive: true で画面遷移時も状態を保持

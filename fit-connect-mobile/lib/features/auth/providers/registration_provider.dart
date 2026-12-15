@@ -1,9 +1,20 @@
 import 'dart:io';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
-import 'package:fit_connect_mobile/services/storage_service.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
+import 'package:pocket_buddy/services/storage_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 part 'registration_provider.g.dart';
+
+/// トレーナーの顧客数上限（DBトリガーが 'CLIENT_LIMIT_REACHED' で拒否）による登録失敗。
+/// 注意: モバイル内では購入・アップグレード・価格への誘導を行わない（Apple IAP 規約）。
+class ClientLimitReachedException implements Exception {
+  static const String userMessage =
+      'このトレーナーは現在新しいお客様の受け入れを停止しています。トレーナーにお問い合わせください。';
+
+  @override
+  String toString() => userMessage;
+}
 
 /// 登録時の状態を保持するクラス
 class RegistrationState {
@@ -125,7 +136,8 @@ class RegistrationNotifier extends _$RegistrationNotifier {
           .eq('id', trainerId)
           .maybeSingle();
 
-      print('[fetchTrainerInfo] response: $response');
+      // 氏名など中身はログに出さない
+      print('[fetchTrainerInfo] found: ${response != null}');
 
       if (response == null) {
         return false; // トレーナーが見つからない
@@ -162,30 +174,39 @@ class RegistrationNotifier extends _$RegistrationNotifier {
 
     // clientsテーブルにレコード作成（既存の場合は更新）
     final userEmail = SupabaseService.client.auth.currentUser?.email;
-    await SupabaseService.client.from('clients').upsert({
-      'client_id': userId,
-      'trainer_id': trainerId,
-      'name':
-          state.clientName?.isNotEmpty == true ? state.clientName : '新規クライアント',
-      'email': userEmail,
-      if (state.clientAge != null) 'age': state.clientAge,
-      if (state.clientGender != null) 'gender': state.clientGender,
-    }, onConflict: 'client_id');
+    try {
+      await SupabaseService.client.from('clients').upsert({
+        'client_id': userId,
+        'trainer_id': trainerId,
+        'name':
+            state.clientName?.isNotEmpty == true ? state.clientName : '新規クライアント',
+        'email': userEmail,
+        if (state.clientAge != null) 'age': state.clientAge,
+        if (state.clientGender != null) 'gender': state.clientGender,
+      }, onConflict: 'client_id');
+    } on PostgrestException catch (e) {
+      // 顧客数上限のDBトリガーによる拒否のみユーザー向けメッセージに変換。他は既存挙動のまま
+      if (e.message.contains('CLIENT_LIMIT_REACHED')) {
+        throw ClientLimitReachedException();
+      }
+      rethrow;
+    }
 
     // プロフィール画像をアップロード（選択されている場合）
+    // profile_image_url には client-avatars のバケット相対パスを保存する（表示時に署名URLへ解決）
     if (state.profileImageFile != null) {
-      final imageUrl = await StorageService.uploadProfileImage(
+      final imagePath = await StorageService.uploadProfileImage(
         state.profileImageFile!,
         userId,
       );
-      if (imageUrl != null) {
+      if (imagePath != null) {
         await SupabaseService.client
             .from('clients')
-            .update({'profile_image_url': imageUrl}).eq('client_id', userId);
+            .update({'profile_image_url': imagePath}).eq('client_id', userId);
       }
     }
 
-    // Google アバターURLの保存（ローカル画像が未選択の場合のみ）
+    // Google アバターURLの保存（ローカル画像が未選択の場合のみ、外部URLをそのまま保存）
     if (state.profileImageFile == null && state.googleAvatarUrl != null) {
       await SupabaseService.client
           .from('clients')
@@ -193,8 +214,8 @@ class RegistrationNotifier extends _$RegistrationNotifier {
     }
 
     // 注意: ここでcurrentClientProviderをinvalidateしない
-    // invalidateすると_AuthLoadingScreenが再ビルドされ、即座にMainScreenに遷移してしまう
-    // invalidateはRegistrationCompleteScreenの_navigateToHome()で行う
+    // （invalidateすると_AuthLoadingScreenが再ビルドされ、即座にMainScreenに
+    //   遷移してしまう。invalidateはOnboardingFlowScreenのフロー完了時に行う）
   }
 
   /// 状態をクリア

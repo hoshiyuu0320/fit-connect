@@ -1,21 +1,50 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fit_connect_mobile/core/theme/app_colors.dart';
-import 'package:fit_connect_mobile/core/theme/app_theme.dart';
-import 'package:fit_connect_mobile/features/messages/models/message_model.dart';
-import 'package:fit_connect_mobile/features/messages/providers/messages_provider.dart';
-import 'package:fit_connect_mobile/features/messages/providers/paginated_messages_state.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/message_bubble.dart';
-import 'package:fit_connect_mobile/features/messages/presentation/widgets/chat_input.dart';
-import 'package:fit_connect_mobile/features/auth/providers/auth_provider.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:pocket_buddy/core/theme/app_colors.dart';
+import 'package:pocket_buddy/core/theme/app_spacing.dart';
+import 'package:pocket_buddy/core/theme/app_text_styles.dart';
+import 'package:pocket_buddy/core/theme/app_theme.dart';
+import 'package:pocket_buddy/features/messages/models/message_model.dart';
+import 'package:pocket_buddy/features/messages/providers/messages_provider.dart';
+import 'package:pocket_buddy/features/messages/providers/paginated_messages_state.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/message_bubble.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/chat_input.dart';
+import 'package:pocket_buddy/features/messages/presentation/widgets/reply_quote.dart';
+import 'package:pocket_buddy/features/auth/providers/auth_provider.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
 import 'package:intl/intl.dart';
-import 'package:fit_connect_mobile/features/schedules/providers/trainer_schedule_provider.dart';
+import 'package:pocket_buddy/features/subscription/providers/ai_features_enabled_provider.dart';
+import 'package:pocket_buddy/features/messages/utils/message_tag_parser.dart';
+import 'package:pocket_buddy/features/messages/utils/message_filter.dart';
+import 'package:pocket_buddy/features/messages/providers/message_filter_provider.dart';
+import 'package:pocket_buddy/shared/utils/trainer_name.dart';
+import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
+/// メッセージタブ（トレーナーとの会話）。
+///
+/// 正本 `message-screens.js` の `ChatScreen` から、コーチのヘッダーを外したもの（Issue #130）:
+/// 上から 絞り込みのピル → 会話 → クイック操作 + 入力。
+/// 固定高さの会話で、入力欄は下に固定する（キーボードの真上 / ナビの上）。
+/// 自分のメッセージもトレーナーのメッセージも吹き出し（[MessageBubble]。自分は surface・右上が角丸 0、
+/// トレーナーは surfaceSecondary・左上が角丸 0 の鏡写し）。
+/// オンライン表示・最終ログイン・既読・未読の数字は出さない。
 class MessageScreen extends ConsumerStatefulWidget {
-  const MessageScreen({super.key});
+  /// 外部から流し込む定型文（セッションの「変更を相談」など）。
+  /// そのまま ChatInput へ透過する
+  final String? initialDraft;
+
+  /// 定型文を入力欄へ反映し終えたときに呼ばれる。
+  /// 呼び出し側（MainScreen）はここで draft を破棄し、再注入を防ぐ
+  final VoidCallback? onDraftConsumed;
+
+  const MessageScreen({
+    super.key,
+    this.initialDraft,
+    this.onDraftConsumed,
+  });
 
   @override
   ConsumerState<MessageScreen> createState() => _MessageScreenState();
@@ -25,6 +54,7 @@ class _MessageScreenState extends ConsumerState<MessageScreen> {
   final ScrollController _scrollController = ScrollController();
   String? _replyToMessageId;
   String? _replyToContent;
+  String? _replyToSenderName;
   String? _editingMessageId;
   String? _editingMessageContent;
   DateTime? _lastLoadMoreTime;
@@ -33,9 +63,15 @@ class _MessageScreenState extends ConsumerState<MessageScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    // 画面表示時に既存の未読メッセージを既読化
+    // 画面表示時に既存の未読メッセージを既読化（ナビの「新着あり」の点を消すため。画面には既読を出さない）
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(paginatedMessagesProvider.notifier).markConversationAsRead();
+    });
+    // AI機能ゲートを画面表示時に先読みし、食事フォームを開いた瞬間に
+    // 解決済みになるようにする（モード切替セグメントの遅延表示を防ぐ）。
+    // keepAlive 化と併せてセッション中はキャッシュされ、再フェッチも防がれる。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(aiFeaturesEnabledProvider);
     });
   }
 
@@ -67,12 +103,13 @@ class _MessageScreenState extends ConsumerState<MessageScreen> {
     }
   }
 
-  void _setReplyTarget(Message message) {
+  void _setReplyTarget(Message message, String senderName) {
     // 編集モードをクリア
     _clearEditTarget();
     setState(() {
       _replyToMessageId = message.id;
       _replyToContent = message.content ?? '';
+      _replyToSenderName = senderName;
     });
   }
 
@@ -80,6 +117,7 @@ class _MessageScreenState extends ConsumerState<MessageScreen> {
     setState(() {
       _replyToMessageId = null;
       _replyToContent = null;
+      _replyToSenderName = null;
     });
   }
 
@@ -99,74 +137,42 @@ class _MessageScreenState extends ConsumerState<MessageScreen> {
     });
   }
 
-  /// タグを解析するプライベートメソッド
-  List<String>? _parseTags(String text) {
-    if (text.contains('#食事') || text.contains('#meal')) {
-      if (text.contains('朝食') || text.contains('breakfast')) {
-        return ['食事:朝食'];
-      } else if (text.contains('昼食') || text.contains('lunch')) {
-        return ['食事:昼食'];
-      } else if (text.contains('夕食') || text.contains('dinner')) {
-        return ['食事:夕食'];
-      } else if (text.contains('間食') || text.contains('snack')) {
-        return ['食事:間食'];
-      } else {
-        return ['食事'];
-      }
-    } else if (text.contains('#体重') || text.contains('#weight')) {
-      return ['体重'];
-    } else if (text.contains('#運動') || text.contains('#exercise')) {
-      if (text.contains('筋トレ')) {
-        return ['運動:筋トレ'];
-      } else if (text.contains('有酸素') || text.contains('ランニング')) {
-        return ['運動:有酸素'];
-      } else {
-        return ['運動'];
-      }
-    }
-    return null;
-  }
-
+  /// 編集の保存。保存できなかったら（通信断・時間切れなど）例外をそのまま投げる。
+  /// 知らせるのも編集中の本文を残すのも入力エリア（ChatInput）で、ここでは知らせない
   Future<void> _editMessage(String newContent) async {
-    if (_editingMessageId == null) return;
+    final messageId = _editingMessageId;
+    if (messageId == null) return;
 
     // タグを解析
-    final newTags = _parseTags(newContent);
+    final newTags = parseMessageTags(newContent);
 
-    try {
-      final success =
-          await ref.read(paginatedMessagesProvider.notifier).editMessage(
-                messageId: _editingMessageId!,
-                newContent: newContent,
-                newTags: newTags,
-              );
+    final success =
+        await ref.read(paginatedMessagesProvider.notifier).editMessage(
+              messageId: messageId,
+              newContent: newContent,
+              newTags: newTags,
+            );
+    if (!mounted) return;
 
-      if (!success) {
-        // 編集期限切れ
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('編集可能な時間（5分）を過ぎました'),
-              backgroundColor: AppColors.rose800,
-            ),
-          );
-        }
-      }
-      _clearEditTarget();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('メッセージの編集に失敗しました: $e'),
-            backgroundColor: AppColors.rose800,
-          ),
-        );
-      }
+    if (!success) {
+      // 編集期限切れ（送れなかったのではないので、編集をやめる）
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('編集可能な時間（5分）を過ぎました')),
+      );
     }
+    _clearEditTarget();
   }
 
+  /// 入力エリアからの送信（編集中なら編集の保存）。
+  /// [messageId] は入力エリアが決めたメッセージの id（同じ下書きの送り直しでは同じ値）。
+  /// 送れなかったら例外をそのまま投げる。知らせるのも下書きを残すのも入力エリア（ChatInput）で、
+  /// ここでは知らせない（知らせが二重にならないように）
   Future<void> _handleSend(
-      String text, List<String>? imageUrls, String? replyToId) async {
+      String text,
+      List<String>? imageUrls,
+      String? replyToId,
+      Map<String, dynamic>? metadata,
+      String messageId) async {
     if (text.trim().isEmpty && (imageUrls == null || imageUrls.isEmpty)) return;
 
     // 編集モードの場合
@@ -177,32 +183,30 @@ class _MessageScreenState extends ConsumerState<MessageScreen> {
 
     // 通常送信モード
     // Parse tags from message
-    final tags = _parseTags(text);
+    final tags = parseMessageTags(text);
 
-    try {
-      await ref.read(paginatedMessagesProvider.notifier).sendMessage(
-            content: text,
-            imageUrls: imageUrls,
-            tags: tags,
-            replyToMessageId: replyToId,
-          );
-      _clearReplyTarget();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('メッセージの送信に失敗しました: $e'),
-            backgroundColor: AppColors.rose800,
-          ),
+    await ref.read(paginatedMessagesProvider.notifier).sendMessage(
+          id: messageId,
+          content: text,
+          imageUrls: imageUrls,
+          tags: tags,
+          replyToMessageId: replyToId,
+          metadata: metadata,
         );
-      }
+    if (!mounted) return;
+    // 記録のみ表示中にタグなしメッセージを送ったら「すべて」に戻す（送ったものが隠れないように）
+    if (tags == null || tags.isEmpty) {
+      ref
+          .read(messageFilterControllerProvider.notifier)
+          .setFilter(MessageFilter.all);
     }
+    _clearReplyTarget();
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
     final stateAsync = ref.watch(paginatedMessagesProvider);
+    final messageFilter = ref.watch(messageFilterControllerProvider);
 
     // 自動既読処理: 受信メッセージに未読があれば既読化（新着メッセージ到着時）
     ref.listen<AsyncValue<PaginatedMessagesState>>(paginatedMessagesProvider,
@@ -219,227 +223,113 @@ class _MessageScreenState extends ConsumerState<MessageScreen> {
     });
 
     final currentUser = ref.watch(authNotifierProvider).valueOrNull;
-    final trainerProfile = ref.watch(trainerProfileProvider).valueOrNull;
-    final trainerName = trainerProfile?.name ?? 'トレーナー';
-    final trainerPresence = ref.watch(trainerPresenceNotifierProvider);
-    final isTrainerOnline = trainerPresence.isOnline;
+
+    // 下部ナビの上へ入力欄を置く。ナビが確保する余白（参照値 93 + 28）のうち、本文との間の 28 は
+    // 正本の会話画面にはない（入力欄の下 12 + ナビの上余白 14 で足りる）ので引く。
+    // キーボード表示中は padding.bottom が 0 になるので、引いても 0（キーボードの真上に付く）
+    final bottomInset = math.max(
+      0.0,
+      MediaQuery.paddingOf(context).bottom - AppSizes.navContentGap,
+    );
 
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
-        appBar: _buildAppBar(context, trainerName, isTrainerOnline,
-            trainerProfile?.profileImageUrl, trainerPresence.lastSeenAt),
-        body: Column(
-          children: [
-            if (!isTrainerOnline)
-              Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                color: const Color(0xFFFFFBEB),
-                child: Row(
-                  children: [
-                    Icon(LucideIcons.clock,
-                        size: 16, color: AppColors.amber700),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'トレーナーは現在オフラインです。返信が遅くなる場合があります。',
-                        style: TextStyle(
-                          color: AppColors.slate700,
-                          fontSize: 12,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Column(
+                    children: [
+                      // 会話（高さが足りないときは、絞り込みの行を畳む）
+                      Expanded(
+                        child: _ThreadArea(
+                          filter: messageFilter,
+                          onFilterChanged: (filter) => ref
+                              .read(messageFilterControllerProvider.notifier)
+                              .setFilter(filter),
+                          builder: (context, topInset) {
+                            // 一覧は自分の余白に足す（ピルの下をスクロールして通る）。
+                            // それ以外の状態は、上に同じ余白を付ける
+                            Widget inset(Widget child) => Padding(
+                                  padding: EdgeInsets.only(top: topInset),
+                                  child: child,
+                                );
+                            return stateAsync.when(
+                              data: (paginatedState) {
+                                final filtered = applyMessageFilter(
+                                    paginatedState.messages, messageFilter);
+                                if (filtered.isEmpty) {
+                                  return inset(_EmptyThread(
+                                    recordsOnly: messageFilter ==
+                                        MessageFilter.recordsOnly,
+                                  ));
+                                }
+                                return _buildMessageList(
+                                  paginatedState,
+                                  currentUser?.id,
+                                  filtered,
+                                  topInset: topInset,
+                                );
+                              },
+                              loading: () => inset(const _ThreadSkeleton()),
+                              error: (e, _) => inset(_ThreadError(
+                                onRetry: () =>
+                                    ref.invalidate(paginatedMessagesProvider),
+                              )),
+                            );
+                          },
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            Expanded(
-              child: stateAsync.when(
-                data: (paginatedState) {
-                  if (paginatedState.messages.isEmpty) {
-                    return _buildEmptyState(colors);
-                  }
-
-                  return _buildMessageList(
-                      paginatedState, currentUser?.id, colors);
-                },
-                loading: () => const Center(
-                  child: CircularProgressIndicator(),
-                ),
-                error: (e, _) => Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(LucideIcons.alertCircle,
-                          size: 48, color: AppColors.rose800),
-                      const SizedBox(height: 16),
-                      Text(
-                        'メッセージの読み込みに失敗しました',
-                        style: TextStyle(color: colors.textSecondary),
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () =>
-                            ref.invalidate(paginatedMessagesProvider),
-                        child: const Text('再試行'),
+                      // 入力（クイック操作 + 入力行）。高さはこの領域まで（フォームを開いたときは中でスクロール）
+                      ConstrainedBox(
+                        constraints:
+                            BoxConstraints(maxHeight: constraints.maxHeight),
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: bottomInset),
+                          child: ChatInput(
+                            onSend: _handleSend,
+                            userId: currentUser?.id,
+                            replyToMessageId: _replyToMessageId,
+                            replyToContent: _replyToContent,
+                            replyToSenderName: _replyToSenderName,
+                            onCancelReply: _clearReplyTarget,
+                            editingMessageId: _editingMessageId,
+                            editingMessageContent: _editingMessageContent,
+                            onCancelEdit: _clearEditTarget,
+                            initialDraft: widget.initialDraft,
+                            onDraftConsumed: widget.onDraftConsumed,
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
-            ),
-            ChatInput(
-              onSend: _handleSend,
-              userId: currentUser?.id,
-              replyToMessageId: _replyToMessageId,
-              replyToContent: _replyToContent,
-              onCancelReply: _clearReplyTarget,
-              editingMessageId: _editingMessageId,
-              editingMessageContent: _editingMessageContent,
-              onCancelEdit: _clearEditTarget,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _formatLastSeen(DateTime? lastSeenAt) {
-    if (lastSeenAt == null) return 'オフライン';
-    final diff = DateTime.now().difference(lastSeenAt);
-    if (diff.inMinutes < 1) return 'たった今';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}分前';
-    if (diff.inHours < 24) return '${diff.inHours}時間前';
-    return '${diff.inDays}日前';
-  }
-
-  PreferredSizeWidget _buildAppBar(BuildContext context, String trainerName,
-      bool isOnline, String? profileImageUrl, DateTime? lastSeenAt) {
-    final colors = AppColors.of(context);
-    return AppBar(
-      backgroundColor: colors.surface,
-      elevation: 0,
-      titleSpacing: 0,
-      title: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8.0),
-        child: Row(
-          children: [
-            Stack(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: colors.surfaceDim,
-                    shape: BoxShape.circle,
-                  ),
-                  child: profileImageUrl != null
-                      ? ClipOval(
-                          child: Image.network(
-                            profileImageUrl,
-                            width: 40,
-                            height: 40,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Icon(LucideIcons.user, color: colors.textHint),
-                          ),
-                        )
-                      : Icon(LucideIcons.user, color: colors.textHint),
-                ),
-                Positioned(
-                  bottom: 0,
-                  right: 0,
-                  child: Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: isOnline ? AppColors.success : colors.textHint,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: colors.surface, width: 2),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  trainerName,
-                  style: TextStyle(
-                    color: colors.textPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  isOnline
-                      ? 'オンライン'
-                      : _formatLastSeen(lastSeenAt),
-                  style: TextStyle(
-                    color: isOnline ? AppColors.success : colors.textHint,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        IconButton(
-          icon: Icon(LucideIcons.chevronDown, color: colors.textHint),
-          onPressed: () {},
-        ),
-      ],
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1),
-        child: Container(color: colors.border, height: 1),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(AppColorsExtension colors) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(LucideIcons.messageCircle, size: 64, color: colors.textHint),
-          const SizedBox(height: 16),
-          Text(
-            'メッセージはまだありません',
-            style: TextStyle(
-              color: colors.textSecondary,
-              fontSize: 16,
-            ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            'トレーナーにメッセージを送りましょう！',
-            style: TextStyle(
-              color: colors.textHint,
-              fontSize: 14,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildMessageList(PaginatedMessagesState paginatedState,
-      String? currentUserId, AppColorsExtension colors) {
-    final messages = paginatedState.messages;
+      String? currentUserId, List<Message> messages,
+      {required double topInset}) {
+    final colors = AppColors.of(context);
+    final allMessages = paginatedState.messages;
+    final messageFilter = ref.watch(messageFilterControllerProvider);
     final trainerProfile = ref.watch(trainerProfileProvider).valueOrNull;
-    final trainerName = trainerProfile?.name ?? 'トレーナー';
+    final trainerName = trainerDisplayName(trainerProfile?.name);
+    final horizontal = AppSpacing.pageHorizontalOf(context);
 
     // Helper function to find message by ID
     Message? findMessageById(String? id) {
       if (id == null) return null;
       try {
-        return messages.firstWhere((m) => m.id == id);
+        return allMessages.firstWhere((m) => m.id == id);
       } catch (_) {
         return null;
       }
@@ -459,28 +349,37 @@ class _MessageScreenState extends ConsumerState<MessageScreen> {
     return ListView.builder(
       reverse: true,
       controller: _scrollController,
-      padding: const EdgeInsets.all(16),
+      // 上（いちばん古い側の端）に、重なっている絞り込みのピルの分を空ける
+      padding: EdgeInsets.fromLTRB(horizontal, topInset, horizontal, 6),
       itemCount: sortedDates.length +
           (paginatedState.isLoadingMore || !paginatedState.hasMore ? 1 : 0),
       itemBuilder: (context, dateIndex) {
         // ローディングインジケータ or 「これ以上メッセージはありません」
         if (dateIndex == sortedDates.length) {
           if (paginatedState.isLoadingMore) {
-            return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Center(child: CircularProgressIndicator()),
+            return Semantics(
+              label: '古いメッセージを読み込み中',
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                child: Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              ),
             );
           }
           if (!paginatedState.hasMore) {
             return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
               child: Center(
                 child: Text(
-                  'これ以上メッセージはありません',
-                  style: TextStyle(
-                    color: colors.textHint,
-                    fontSize: 12,
-                  ),
+                  messageFilter == MessageFilter.recordsOnly
+                      ? 'これ以上記録はありません'
+                      : 'これ以上メッセージはありません',
+                  style: AppTextStyles.caption(context),
                 ),
               ),
             );
@@ -493,73 +392,251 @@ class _MessageScreenState extends ConsumerState<MessageScreen> {
         final date = DateTime.parse(dateKey);
 
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Date divider
-            _buildDateDivider(date, colors),
-            // Messages for this date
-            ...dayMessages.map((message) {
-              final replyMessage = findMessageById(message.replyToMessageId);
-              final isUser = message.senderId == currentUserId;
-
-              return MessageBubble(
-                message: message.content ?? '',
-                messageId: message.id,
-                isUser: isUser,
-                timestamp: DateFormat('HH:mm').format(message.createdAt),
-                tags: message.tags,
-                images: message.imageUrls,
-                replyToContent: replyMessage?.content,
-                replyToSenderName: replyMessage != null
-                    ? (replyMessage.senderId == currentUserId
-                        ? '自分'
-                        : trainerName)
-                    : null,
-                isSystem: false,
-                isEdited: message.isEdited,
-                isRead: isUser && message.readAt != null,
-                trainerProfileImageUrl: trainerProfile?.profileImageUrl,
-                onReply: () => _setReplyTarget(message),
-                onEdit: isUser ? () => _setEditTarget(message) : null,
-              );
-            }),
+            // 日付の区切り（前の日との間を少し空ける）
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.lg),
+              child: MessageDateDivider(_dateLabel(date)),
+            ),
+            // その日のメッセージ（間は 14）
+            for (var i = 0; i < dayMessages.length; i++)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 14),
+                child: _buildMessage(
+                  dayMessages[i],
+                  currentUserId: currentUserId,
+                  trainerName: trainerName,
+                  trainerImageValue: trainerProfile?.profileImageUrl,
+                  replyMessage: findMessageById(dayMessages[i].replyToMessageId),
+                  colors: colors,
+                ),
+              ),
           ],
         );
       },
     );
   }
 
-  Widget _buildDateDivider(DateTime date, AppColorsExtension colors) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-    final messageDate = DateTime(date.year, date.month, date.day);
+  Widget _buildMessage(
+    Message message, {
+    required String? currentUserId,
+    required String trainerName,
+    required String? trainerImageValue,
+    required Message? replyMessage,
+    required AppColorsExtension colors,
+  }) {
+    final isUser = message.senderId == currentUserId;
+    return MessageBubble(
+      message: message.content ?? '',
+      messageId: message.id,
+      isUser: isUser,
+      timestamp: DateFormat('H:mm').format(message.createdAt),
+      tags: message.tags,
+      images: message.imageUrls,
+      replyToContent: replyMessage?.content,
+      replyToSenderName: replyMessage != null
+          ? (replyMessage.senderId == currentUserId
+              ? ReplyQuote.selfName
+              : trainerName)
+          : null,
+      isSystem: false,
+      isEdited: message.isEdited,
+      trainerName: trainerName,
+      trainerProfileImageUrl: trainerImageValue,
+      onReply: () => _setReplyTarget(
+        message,
+        isUser ? ReplyQuote.selfName : trainerName,
+      ),
+      onEdit: isUser ? () => _setEditTarget(message) : null,
+    );
+  }
+}
 
-    String dateText;
-    if (messageDate == today) {
-      dateText = '今日';
-    } else if (messageDate == yesterday) {
-      dateText = '昨日';
-    } else {
-      dateText = DateFormat('M月d日').format(date);
-    }
+/// 日付の区切りの文言。今日 / 昨日 / 「9月13日（日）」
+String _dateLabel(DateTime date, {DateTime? now}) {
+  final current = now ?? DateTime.now();
+  final today = DateTime(current.year, current.month, current.day);
+  final yesterday = today.subtract(const Duration(days: 1));
+  final messageDate = DateTime(date.year, date.month, date.day);
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16.0),
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: colors.border),
-          ),
-          child: Text(
-            dateText,
-            style: TextStyle(
-              color: colors.textHint,
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
+  if (messageDate == today) return '今日';
+  if (messageDate == yesterday) return '昨日';
+  const weekdays = ['月', '火', '水', '木', '金', '土', '日'];
+  return '${date.month}月${date.day}日（${weekdays[date.weekday - 1]}）';
+}
+
+// ============================================
+// 画面の部品
+// ============================================
+
+/// 会話の領域。会話を全面に置き、その上・中央に絞り込み（すべて / 記録）のピルを重ねて浮かせる。
+///
+/// 画面の上にコーチのヘッダーは置かない（誰との会話かは、吹き出しのアバターと名前で分かる）。
+/// 絞り込みは小さなピル（[FcSubTabs.compact] の floating。見た目 32・タッチ領域 44）で、
+/// 会話の高さを取らない（会話はピルの下をスクロールして通る）。
+/// 選択中はライト・ダークどちらでも面の違いと文字の色・太さの両方で分かる。
+/// 中身がピルに隠れないよう、[builder] にピルの行の高さ（[filterRowHeight]）を「上の余白」として渡す。
+/// この領域の高さが足りないとき（キーボード表示中に記録フォームを開いたなど）は、
+/// ピルを出さず（上の余白は 0）、会話に高さを譲る。
+class _ThreadArea extends StatelessWidget {
+  const _ThreadArea({
+    required this.filter,
+    required this.onFilterChanged,
+    required this.builder,
+  });
+
+  /// ピルの行の高さ（ピルの上下の透明なタッチ領域を含む。行の余白は足さない）
+  static const double filterRowHeight = FcSubTabs.compactTouchHeight;
+
+  /// ピルを出すのに必要な領域の高さ（ピルの行 + 会話に最低限の高さ）
+  static const double minHeightForFilter = filterRowHeight + 112;
+
+  final MessageFilter filter;
+  final ValueChanged<MessageFilter> onFilterChanged;
+
+  /// 会話の中身。`topInset` は、重なっているピルの分として上に空ける高さ（ピルが無いときは 0）
+  final Widget Function(BuildContext context, double topInset) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final horizontal = AppSpacing.pageHorizontalOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showFilter = constraints.maxHeight >= minHeightForFilter;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: builder(context, showFilter ? filterRowHeight : 0),
             ),
+            if (showFilter)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: horizontal),
+                  child: Center(
+                    child: Semantics(
+                      container: true,
+                      label: 'メッセージの絞り込み',
+                      child: FcSubTabs<MessageFilter>.compact(
+                        floating: true,
+                        items: const [
+                          FcSubTabItem(value: MessageFilter.all, label: 'すべて'),
+                          FcSubTabItem(
+                              value: MessageFilter.recordsOnly, label: '記録'),
+                        ],
+                        selected: filter,
+                        onChanged: onFilterChanged,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// メッセージが無いとき。会話の下（入力欄の近く）に置き、入力への案内を添える
+class _EmptyThread extends StatelessWidget {
+  const _EmptyThread({required this.recordsOnly});
+
+  final bool recordsOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final horizontal = AppSpacing.pageHorizontalOf(context);
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: SingleChildScrollView(
+        reverse: true,
+        primary: false,
+        padding: EdgeInsets.fromLTRB(horizontal, AppSpacing.lg, horizontal, 6),
+        child: FcStateMessage.empty(
+          title: recordsOnly ? 'まだ記録がありません。' : 'まだメッセージはありません。',
+          message: recordsOnly
+              ? '体重・食事・運動を記録すると、ここに並びます。下の「体重」「食事」「運動」から記録できます。'
+              : '下の入力欄から、トレーナーにメッセージや記録を送れます。',
+        ),
+      ),
+    );
+  }
+}
+
+/// 読み込みに失敗したとき
+class _ThreadError extends StatelessWidget {
+  const _ThreadError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final horizontal = AppSpacing.pageHorizontalOf(context);
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: SingleChildScrollView(
+        reverse: true,
+        primary: false,
+        padding: EdgeInsets.fromLTRB(horizontal, AppSpacing.lg, horizontal, 6),
+        child: FcStateMessage.error(
+          title: 'メッセージを読み込めませんでした',
+          message: '通信の状態を確認して、もう一度お試しください。',
+          actionLabel: '再試行',
+          onAction: onRetry,
+        ),
+      ),
+    );
+  }
+}
+
+/// 読込中。会話と同じ配置のスケルトン（日付 → 記録カード → 返信 → 記録カード）
+class _ThreadSkeleton extends StatelessWidget {
+  const _ThreadSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final horizontal = AppSpacing.pageHorizontalOf(context);
+    return Semantics(
+      label: '読み込み中',
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: SingleChildScrollView(
+          reverse: true,
+          primary: false,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: const [
+              Center(child: FcSkeleton.line(width: 96)),
+              SizedBox(height: 13),
+              Padding(
+                padding: EdgeInsets.only(left: RecordMessageCard.indent),
+                child: FcSkeleton(height: 92, radius: AppRadius.chatRecordCard),
+              ),
+              SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FcSkeleton.circle(size: FcAvatar.sm),
+                  SizedBox(width: 9),
+                  Expanded(
+                    child: FcSkeleton(
+                        height: 76, radius: AppRadius.chatRecordCard),
+                  ),
+                ],
+              ),
+              SizedBox(height: 14),
+              Padding(
+                padding: EdgeInsets.only(left: RecordMessageCard.indent),
+                child: FcSkeleton(height: 72, radius: AppRadius.chatRecordCard),
+              ),
+            ],
           ),
         ),
       ),
@@ -568,225 +645,138 @@ class _MessageScreenState extends ConsumerState<MessageScreen> {
 }
 
 // ============================================
-// Previews
+// Previews（Riverpod を使う画面なので、静的な部品の組み合わせで再現する）
 // ============================================
 
-@Preview(name: 'MessageScreen - Static Preview')
-Widget previewMessageScreenStatic() {
-  return MaterialApp(
-    theme: AppTheme.lightTheme,
-    home: Scaffold(
-      body: SafeArea(
-        child: _PreviewMessageScreen(),
-      ),
-    ),
-  );
-}
+enum _PreviewState { normal, empty, loading }
 
 class _PreviewMessageScreen extends StatelessWidget {
+  const _PreviewMessageScreen({required this.state});
+
+  final _PreviewState state;
+
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final mockMessages = [
-      _MockMessage(
-        content: 'こんにちは！今日の調子はいかがですか？',
-        isUser: false,
-        timestamp: '09:00',
-        tags: null,
-        images: null,
-      ),
-      _MockMessage(
-        content: '#食事:朝食\nオートミールとバナナを食べました！',
-        isUser: true,
-        timestamp: '09:15',
-        tags: ['食事:朝食'],
-        images: ['https://picsum.photos/seed/food1/300/300'],
-      ),
-      _MockMessage(
-        content: 'ヘルシーで良いスタートですね！',
-        isUser: false,
-        timestamp: '09:20',
-        tags: null,
-        images: null,
-      ),
-      _MockMessage(
-        content: '#体重 65.5kg\n少し減りました！',
-        isUser: true,
-        timestamp: '10:00',
-        tags: ['体重'],
-        images: null,
-      ),
-      _MockMessage(
-        content: '順調ですね！その調子で頑張りましょう',
-        isUser: false,
-        timestamp: '10:05',
-        tags: null,
-        images: null,
-      ),
-    ];
+    final horizontal = AppSpacing.pageHorizontalOf(context);
+
+    Widget thread(double topInset) => switch (state) {
+          _PreviewState.loading => Padding(
+              padding: EdgeInsets.only(top: topInset),
+              child: const _ThreadSkeleton(),
+            ),
+          _PreviewState.empty => Padding(
+              padding: EdgeInsets.only(top: topInset),
+              child: const _EmptyThread(recordsOnly: false),
+            ),
+          _PreviewState.normal => ListView(
+              reverse: true,
+              padding:
+                  EdgeInsets.fromLTRB(horizontal, topInset, horizontal, 6),
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: const [
+                Padding(
+                  padding: EdgeInsets.only(top: AppSpacing.lg),
+                  child: MessageDateDivider('9月13日（日）'),
+                ),
+                MessageBubble(
+                  message: '#体重 62.4 kg',
+                  isUser: true,
+                  timestamp: '7:30',
+                  tags: ['#体重'],
+                ),
+                SizedBox(height: 14),
+                MessageBubble(
+                  message: '#食事:朝食 ごはん・卵・ヨーグルト',
+                  isUser: true,
+                  timestamp: '8:10',
+                  tags: ['#食事:朝食'],
+                ),
+                SizedBox(height: 14),
+                MessageBubble(
+                  message: '朝食の記録、ありがとうございます。たんぱく質がとれていて良いですね。今日も自分のペースで。',
+                  isUser: false,
+                  timestamp: '9:10',
+                  trainerName: '田中トレーナー',
+                ),
+                SizedBox(height: 14),
+                MessageBubble(
+                  message: 'ありがとうございます。昼もたんぱく質を意識してみます。',
+                  isUser: true,
+                  timestamp: '9:24',
+                  isEdited: true,
+                  replyToSenderName: '田中トレーナー',
+                  replyToContent: '朝食の記録、ありがとうございます。',
+                ),
+              ],
+            ),
+          ],
+        ),
+    };
 
     return Column(
       children: [
-        // AppBar
-        Container(
-          color: colors.surface,
-          padding: const EdgeInsets.all(8),
-          child: SafeArea(
-            bottom: false,
-            child: Row(
-              children: [
-                Stack(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: colors.surfaceDim,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(LucideIcons.user, color: colors.textHint),
-                    ),
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: AppColors.success,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: colors.surface, width: 2),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Coach Sarah',
-                      style: TextStyle(
-                        color: colors.textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      'Online',
-                      style: TextStyle(
-                        color: AppColors.success,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                Icon(LucideIcons.chevronDown, color: colors.textHint),
-              ],
-            ),
-          ),
-        ),
-        Container(color: colors.border, height: 1),
-
-        // Messages
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              // Date divider
-              Center(
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: colors.border),
-                  ),
-                  child: Text(
-                    '今日',
-                    style: TextStyle(
-                      color: colors.textHint,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              // Messages
-              ...mockMessages.map((msg) => MessageBubble(
-                    message: msg.content,
-                    isUser: msg.isUser,
-                    timestamp: msg.timestamp,
-                    tags: msg.tags,
-                    images: msg.images,
-                    isSystem: false,
-                    isEdited: msg.isEdited ?? false,
-                  )),
-            ],
+          child: _ThreadArea(
+            filter: MessageFilter.all,
+            onFilterChanged: (_) {},
+            builder: (context, topInset) => thread(topInset),
           ),
         ),
-
-        // Input (static preview)
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            border: Border(top: BorderSide(color: colors.border)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceDim,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: colors.border),
-                  ),
-                  child: Text(
-                    'メッセージを入力...',
-                    style: TextStyle(color: colors.textHint),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                width: 48,
-                height: 48,
-                decoration: const BoxDecoration(
-                  color: AppColors.primary600,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(LucideIcons.send, color: Colors.white),
-              ),
-            ],
-          ),
+        ChatInput(
+          onSend: (text, images, replyTo, metadata, messageId) async {},
+          userId: 'user-123',
         ),
+        // 下部ナビの分（参照値 93）
+        const SizedBox(height: AppSizes.navReferenceHeight),
       ],
     );
   }
 }
 
-class _MockMessage {
-  final String content;
-  final bool isUser;
-  final String timestamp;
-  final List<String>? tags;
-  final List<String>? images;
-  final bool? isEdited;
-
-  _MockMessage({
-    required this.content,
-    required this.isUser,
-    required this.timestamp,
-    this.tags,
-    this.images,
-    this.isEdited,
-  });
+Widget _previewApp({
+  required Brightness brightness,
+  required _PreviewState state,
+  double textScale = 1.0,
+}) {
+  return MaterialApp(
+    theme: brightness == Brightness.dark
+        ? AppTheme.darkTheme
+        : AppTheme.lightTheme,
+    builder: (context, c) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(textScale)),
+      child: c!,
+    ),
+    home: Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: _PreviewMessageScreen(state: state),
+      ),
+    ),
+  );
 }
+
+@Preview(name: 'MessageScreen - 通常')
+Widget previewMessageScreenNormal() =>
+    _previewApp(brightness: Brightness.light, state: _PreviewState.normal);
+
+@Preview(name: 'MessageScreen - 空')
+Widget previewMessageScreenEmpty() =>
+    _previewApp(brightness: Brightness.light, state: _PreviewState.empty);
+
+@Preview(name: 'MessageScreen - 読込中')
+Widget previewMessageScreenLoading() =>
+    _previewApp(brightness: Brightness.light, state: _PreviewState.loading);
+
+@Preview(name: 'MessageScreen - ダーク')
+Widget previewMessageScreenDark() =>
+    _previewApp(brightness: Brightness.dark, state: _PreviewState.normal);
+
+@Preview(name: 'MessageScreen - 文字1.35')
+Widget previewMessageScreenLarge() => _previewApp(
+      brightness: Brightness.light,
+      state: _PreviewState.normal,
+      textScale: 1.35,
+    );

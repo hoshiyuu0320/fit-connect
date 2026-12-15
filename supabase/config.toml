@@ -56,6 +56,23 @@ double_confirm_changes = false
 enable_confirmations = false
 secure_password_change = false
 
+# マジックリンクメールの日本語テンプレート。
+# 注: この設定が効くのは **ローカル環境のみ**。本番（リモートプロジェクト）へは
+#     Dashboard > Authentication > Emails > Templates > Magic Link に
+#     supabase/templates/magic_link.html の中身を貼り付けて反映する。
+[auth.email.template.magic_link]
+subject = "Pocket Buddy ログインリンク"
+content_path = "./supabase/templates/magic_link.html"
+
+# 新規ユーザーの signInWithOtp は mail_type = confirmation として送信されるため、
+# こちらも日本語テンプレートを用意する。
+# 注: この設定が効くのは **ローカル環境のみ**。本番（リモートプロジェクト）へは
+#     Dashboard > Authentication > Emails > Templates > Confirm signup に
+#     supabase/templates/confirmation.html の中身を貼り付けて反映する。
+[auth.email.template.confirmation]
+subject = "Pocket Buddy アカウント登録の確認"
+content_path = "./supabase/templates/confirmation.html"
+
 [auth.sms]
 enable_signup = false
 enable_confirmations = false
@@ -68,3 +85,40 @@ enabled = false
 
 [analytics]
 enabled = false
+
+# Edge Functions の認証設定。
+# いずれも verify_jwt=false（ゲートウェイで JWT 検証しない）。
+# - parse-message-tags: DB トリガー call_parse_message_tags から pg_net で呼ばれ、
+#   Vault の secret キー（JWT ではない）を apikey ヘッダーで受けるため false。
+#   関数内で _shared/service_auth.ts により照合する
+# - estimate-meal-nutrition: 関数内で Authorization ヘッダの JWT を自前検証するため false
+# - delete-account: 関数内で Authorization ヘッダの JWT を自前検証するため false
+#   （削除対象は JWT の uid のみ。ボディでの uid 指定は受け付けない）
+# - auto-skip-workouts / cleanup-ai-images / send-session-reminders / notify-trainer-alerts / check-cron-health: pg_cron から
+#   新 secret キー（JWT ではない）を apikey ヘッダーで受けるため false。
+#   関数内で _shared/service_auth.ts により照合する
+# 注: この設定が無いと `supabase functions deploy` が verify_jwt=true をデフォルト適用し、
+#     webhook が 401 で記録停止する事故になる（タスク2.5 デプロイ時の知見）。
+[functions.parse-message-tags]
+verify_jwt = false
+
+[functions.estimate-meal-nutrition]
+verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = false
+
+[functions.auto-skip-workouts]
+verify_jwt = false
+
+[functions.cleanup-ai-images]
+verify_jwt = false
+
+[functions.send-session-reminders]
+verify_jwt = false
+
+[functions.notify-trainer-alerts]
+verify_jwt = false
+
+[functions.check-cron-health]
+verify_jwt = false

@@ -1,6 +1,6 @@
 {
-    "name": "fit_connect_mobile",
-    "short_name": "fit_connect_mobile",
+    "name": "Pocket Buddy",
+    "short_name": "Pocket Buddy",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

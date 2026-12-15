@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification small icons use a white silhouette on a transparent background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6.37,7.38 L4.59,7.2 L6.37,5.01 L6.37,4.53 Q6.37,2.4 8.5,2.4 L15.5,2.4 Q17.63,2.4 17.63,4.53 L17.63,7.38 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.89,8.39 L19.11,8.39 Q20,8.39 20,9.27 L20,16.33 Q20,18.46 18.16,19.47 L13.3,22.13 Q12,22.84 10.7,22.13 L5.84,19.47 Q4,18.46 4,16.33 L4,9.27 Q4,8.39 4.89,8.39 Z M12,18.63 C13.24,17.62 15.94,15.82 15.94,13.9 C15.94,12.44 14.81,11.65 13.8,11.65 C13.01,11.65 12.34,12.1 12,12.78 C11.66,12.1 10.99,11.65 10.2,11.65 C9.19,11.65 8.06,12.44 8.06,13.9 C8.06,15.82 10.76,17.62 12,18.63 Z" />
+</vector>

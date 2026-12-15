@@ -6,7 +6,7 @@ part of 'morning_dialog_provider.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$morningDialogHash() => r'a78261591be8f7eaca56cef2ce7fa9d914700aa3';
+String _$morningDialogHash() => r'd9c8d56c967e85c52c8bfd5d85e491ffc7a8c2d1';
 
 /// 朝ダイアログ表示制御 Provider
 ///

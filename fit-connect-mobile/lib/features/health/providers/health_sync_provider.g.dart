@@ -6,7 +6,7 @@ part of 'health_sync_provider.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$healthSyncHash() => r'38f0a8ab3d19374fdf6f28eb92bc5466fe25af0c';
+String _$healthSyncHash() => r'8083067162b77b7cdd9925c16e09abcd1a31276e';
 
 /// See also [HealthSync].
 @ProviderFor(HealthSync)

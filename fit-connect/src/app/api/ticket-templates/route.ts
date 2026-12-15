@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { isPriceYenInput } from '@/lib/payments/validation'
 import { requireTrainer } from '@/lib/api/guards'
 
 // GET: トレーナーのテンプレート一覧取得
@@ -38,11 +39,19 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json()
-    const { templateName, ticketType, totalSessions, validMonths, isRecurring } = body
+    const { templateName, ticketType, totalSessions, validMonths, isRecurring, priceYen } = body
 
     if (!templateName || !ticketType || !totalSessions) {
       return NextResponse.json(
         { error: 'templateName, ticketType, totalSessions are required' },
+        { status: 400 }
+      )
+    }
+
+    // priceYen は任意入力（0以上の整数 or null）
+    if (priceYen !== undefined && !isPriceYenInput(priceYen)) {
+      return NextResponse.json(
+        { error: 'priceYen must be a non-negative integer or null' },
         { status: 400 }
       )
     }
@@ -55,6 +64,7 @@ export async function POST(request: NextRequest) {
           template_name: templateName,
           ticket_type: ticketType,
           total_sessions: totalSessions,
+          price_yen: priceYen ?? null,
           valid_months: validMonths || null,
           is_recurring: isRecurring || false,
         },

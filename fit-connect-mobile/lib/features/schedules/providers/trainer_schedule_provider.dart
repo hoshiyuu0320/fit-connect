@@ -1,8 +1,8 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
-import 'package:fit_connect_mobile/features/schedules/models/trainer_schedule_model.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
+import 'package:pocket_buddy/features/schedules/models/trainer_schedule_model.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
 
 part 'trainer_schedule_provider.g.dart';
 

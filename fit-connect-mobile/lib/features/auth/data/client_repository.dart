@@ -1,7 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:fit_connect_mobile/features/auth/models/client_model.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/features/auth/models/client_model.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 
 part 'client_repository.g.dart';
 
@@ -44,7 +44,9 @@ class ClientRepository {
     }
   }
 
-  /// プロフィール画像URLを更新
+  /// プロフィール画像を更新
+  /// [imageUrl] には client-avatars のバケット相対パスを渡す
+  /// （Google 等の外部URLはそのまま保存。表示時に署名URLへ解決する）
   Future<void> updateProfileImageUrl(String clientId, String? imageUrl) async {
     try {
       await _supabase.from('clients').update({

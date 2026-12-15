@@ -1,8 +1,10 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
+import DevLoginButton from '@/components/auth/DevLoginButton';
 
 export default function LoginPage() {
     const [password, setPassword] = useState("")
@@ -51,7 +53,7 @@ export default function LoginPage() {
             <div className="w-full max-w-md">
                 {/* Logo */}
                 <div className="text-center mb-8">
-                    <span className="text-[#0F172A] text-xl font-bold tracking-widest">FIT CONNECT</span>
+                    <span className="text-[#0F172A] text-xl font-bold tracking-tight">Pocket Buddy Studio</span>
                 </div>
 
                 {/* Card */}
@@ -126,14 +128,17 @@ export default function LoginPage() {
                         Googleでログイン
                     </button>
 
+                    {/* Dev-only test login (next dev のみ表示) */}
+                    <DevLoginButton />
+
                     {/* Forgot password */}
                     <div className="mt-6 text-center">
-                        <button
-                            type="button"
+                        <Link
+                            href="/forgot-password"
                             className="text-sm text-[#14B8A6] hover:text-[#0D9488] transition-colors cursor-pointer"
                         >
                             パスワードをお忘れですか？
-                        </button>
+                        </Link>
                     </div>
                 </div>
 
@@ -147,6 +152,23 @@ export default function LoginPage() {
                     >
                         新規登録
                     </button>
+                </div>
+
+                {/* Legal links */}
+                <div className="mt-4 text-center text-xs text-[#94A3B8]">
+                    <Link
+                        href="/terms"
+                        className="hover:text-[#475569] transition-colors"
+                    >
+                        利用規約
+                    </Link>
+                    <span className="mx-2">·</span>
+                    <Link
+                        href="/privacy"
+                        className="hover:text-[#475569] transition-colors"
+                    >
+                        プライバシーポリシー
+                    </Link>
                 </div>
             </div>
         </main>

@@ -1,5 +1,5 @@
-import 'package:fit_connect_mobile/features/auth/models/client_model.dart';
-import 'package:fit_connect_mobile/services/supabase_service.dart';
+import 'package:pocket_buddy/features/auth/models/client_model.dart';
+import 'package:pocket_buddy/services/supabase_service.dart';
 
 class GoalRepository {
   final _supabase = SupabaseService.client;
@@ -67,7 +67,7 @@ class GoalRepository {
 
     // 目標を更新した場合は goal_set_at を更新し、達成フラグをクリア
     if (updateData.isNotEmpty) {
-      updateData['goal_set_at'] = DateTime.now().toIso8601String();
+      updateData['goal_set_at'] = DateTime.now().toUtc().toIso8601String();
       updateData['goal_achieved_at'] = null;
     }
 

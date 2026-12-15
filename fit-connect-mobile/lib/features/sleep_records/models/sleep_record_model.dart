@@ -1,5 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
-import 'package:fit_connect_mobile/shared/utils/date_time_converter.dart';
+import 'package:pocket_buddy/shared/utils/date_time_converter.dart';
 
 part 'sleep_record_model.g.dart';
 

@@ -1,9 +1,18 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import Link from 'next/link'
 import { format } from 'date-fns'
-import { WeightChart } from '@/components/clients/WeightChart'
-import type { WeightRecord, MealRecord, ExerciseRecord, Ticket } from '@/types/client'
+import { MessageSquare } from 'lucide-react'
+import { WeightNutritionChart } from '@/components/clients/WeightNutritionChart'
+import { PfcBalanceCard } from '@/components/clients/PfcBalanceCard'
+import { PeriodSelector } from '@/components/clients/PeriodSelector'
+import { aggregateDailyNutrition } from '@/lib/nutrition/aggregate'
+import { latestWeightRecord } from '@/lib/weight/weightRecordSelectors'
+import { summarizeRecentSleep } from '@/lib/sleep/sleepSummary'
+import { recordQuoteHref } from '@/lib/message/recordQuoteRef'
+import type { PeriodFilter } from '@/types/period'
+import type { WeightRecord, MealRecord, ExerciseRecord, Ticket, SleepRecord } from '@/types/client'
 import { MEAL_TYPE_OPTIONS, EXERCISE_TYPE_OPTIONS, PURPOSE_OPTIONS } from '@/types/client'
 import {
   type BmrFormula,
@@ -25,6 +34,9 @@ interface SummaryTabProps {
   clientAge?: number
   clientGender?: 'male' | 'female' | 'other'
   bmrFormula?: BmrFormula
+  sleepRecords?: SleepRecord[]
+  /** 「メッセージで触れる」のリンク先。未指定ならリンクを出さない */
+  clientId?: string
 }
 
 const MEAL_EMOJI: Record<string, string> = {
@@ -47,7 +59,18 @@ export function SummaryTab({
   clientAge,
   clientGender,
   bmrFormula = 'mifflin',
+  sleepRecords = [],
+  clientId,
 }: SummaryTabProps) {
+  // 栄養トレンド: 期間フィルター
+  const [nutritionPeriod, setNutritionPeriod] = useState<PeriodFilter>('month')
+
+  // 栄養トレンド: 日次集計（メモ化）
+  const nutritionTrendData = useMemo(
+    () => aggregateDailyNutrition(mealRecords, weightRecords, nutritionPeriod),
+    [mealRecords, weightRecords, nutritionPeriod]
+  )
+
   // 有効チケット
   const activeTickets = useMemo(() => {
     const todayStr = format(new Date(), 'yyyy-MM-dd')
@@ -84,9 +107,13 @@ export function SummaryTab({
       .slice(0, 6)
   }, [mealRecords, exerciseRecords])
 
+  // 直近7日の睡眠サマリー（メッセージ画面の睡眠引用と同じ計算）
+  const sleepSummary = useMemo(() => summarizeRecentSleep(sleepRecords), [sleepRecords])
+
   // 予測データ（30日固定）
   const predictionData = useMemo(() => {
-    const currentWeight = weightRecords[0]?.weight ?? null
+    // weightRecords は古い順で届くため、並び順に依存せず最新記録を取る
+    const currentWeight = latestWeightRecord(weightRecords)?.weight ?? null
     if (!currentWeight || !height || !clientAge || !clientGender) return null
 
     const bmr = calculateBmr({
@@ -121,19 +148,20 @@ export function SummaryTab({
   }, [weightRecords, height, clientAge, clientGender, bmrFormula, mealRecords, exerciseRecords, targetWeight])
 
   return (
+    <div className="space-y-4">
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       {/* 左カラム (col-span-2) */}
       <div className="lg:col-span-2 space-y-4">
-        {/* 体重グラフカード */}
+        {/* 体重×PFC オーバーレイグラフ + 共通期間セレクタ */}
         <div className="bg-white border border-[#E2E8F0] rounded-md p-4">
-          <h3 className="text-sm font-semibold text-[#0F172A] mb-3">体重推移</h3>
-          {weightRecords.length > 0 ? (
-            <WeightChart weightRecords={weightRecords} targetWeight={targetWeight} />
-          ) : (
-            <div className="flex items-center justify-center h-[200px] bg-[#F8FAFC] rounded-md">
-              <p className="text-sm text-[#94A3B8]">体重記録がありません</p>
+          <div className="flex items-start justify-between gap-4 mb-3 flex-wrap">
+            <div>
+              <h3 className="text-sm font-semibold text-[#0F172A]">体重推移</h3>
+              <p className="text-xs text-slate-600 mt-0.5">体重・摂取カロリー・PFCの推移</p>
             </div>
-          )}
+            <PeriodSelector value={nutritionPeriod} onChange={setNutritionPeriod} />
+          </div>
+          <WeightNutritionChart data={nutritionTrendData} targetWeight={targetWeight} />
         </div>
 
         {/* 最近の活動タイムライン */}
@@ -202,6 +230,53 @@ export function SummaryTab({
               </div>
             )}
           </div>
+        </div>
+
+        {/* 睡眠サマリー（直近7日） */}
+        <div className="bg-white border border-[#E2E8F0] rounded-md p-4">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h3 className="text-sm font-semibold text-[#0F172A]">睡眠（直近7日）</h3>
+            <div className="flex items-center gap-2">
+              {sleepSummary.hasWarning && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[#B45309]">
+                  改善余地あり
+                </span>
+              )}
+              {clientId && sleepSummary.recentCount > 0 && (
+                <Link
+                  href={recordQuoteHref(clientId, { kind: 'sleep_week' })}
+                  className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 text-xs text-[#0F766E] hover:bg-[#F0FDFA] rounded-md px-2 py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14B8A6]"
+                  title="直近7日の睡眠についてメッセージを書く"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                  メッセージで触れる
+                </Link>
+              )}
+            </div>
+          </div>
+          {sleepSummary.recentCount === 0 ? (
+            <p className="text-sm text-[#94A3B8]">記録がありません</p>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="flex justify-between py-1">
+                <span className="text-xs text-[#94A3B8]">平均睡眠時間</span>
+                <span className="text-sm font-medium text-[#0F172A]">
+                  {sleepSummary.avgHours !== null ? `${sleepSummary.avgHours.toFixed(1)}h` : '--'}
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-[#F1F5F9] py-1 pt-2.5">
+                <span className="text-xs text-[#94A3B8]">平均目覚め評価</span>
+                <span className="text-sm font-medium text-[#0F172A]">
+                  {sleepSummary.avgWakeupRating !== null ? sleepSummary.avgWakeupRating.toFixed(1) : '--'}
+                  <span className="text-[10px] text-[#94A3B8] ml-1">/3.0</span>
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-[#F1F5F9] py-1 pt-2.5">
+                <span className="text-xs text-[#94A3B8]">記録日数</span>
+                <span className="text-sm font-medium text-[#0F172A]">{sleepSummary.recentCount}日</span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 体重予測カード（コンパクト） */}
@@ -277,6 +352,18 @@ export function SummaryTab({
           )}
         </div>
       </div>
+    </div>
+
+      {/* PFC構成比セクション */}
+      <section className="bg-white border border-slate-200 rounded-lg p-6">
+        <header className="mb-4">
+          <h3 className="text-base font-semibold text-slate-900">PFC構成比</h3>
+          <p className="text-sm text-slate-600 mt-0.5">
+            期間平均のエネルギー比と適正バランス（目安: 厚労省 食事摂取基準）
+          </p>
+        </header>
+        <PfcBalanceCard data={nutritionTrendData} />
+      </section>
     </div>
   )
 }

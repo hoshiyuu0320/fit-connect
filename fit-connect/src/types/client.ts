@@ -1,6 +1,11 @@
 // ================================================
 // FIT-CONNECT 顧客管理機能 TypeScript型定義
 // ================================================
+// 【Storage 値のセマンティクス（フェーズ8.2）】
+// 画像/ファイル系カラム（profile_image_url / image_urls / images / file_urls）は
+// 「バケット相対パス」保存へ移行済み。レガシー行にはフルURL
+// （/storage/v1/object/public/... 形式）や外部URL（Google 等）が共存するため、
+// 表示・削除は必ず src/lib/supabase/storagePaths.ts のヘルパー経由で扱うこと。
 
 // クライアント基本情報
 export type Client = {
@@ -15,8 +20,9 @@ export type Client = {
   purpose: 'diet' | 'contest' | 'body_make' | 'health_improvement' | 'mental_improvement' | 'performance_improvement'
   goal_description: string | null
   goal_deadline: string | null
-  profile_image_url: string | null
+  profile_image_url: string | null  // client-avatars バケットのパス（レガシー行はフルURL共存）
   line_user_id: string | null
+  onboarding_completed_at: string | null  // オンボーディング完了時刻（Mobile側で設定。NULL=未完了）
   created_at: string
 }
 
@@ -33,7 +39,8 @@ export type WeightRecord = {
   weight: number
   notes: string | null
   recorded_at: string
-  image_urls?: string[] | null
+  source?: 'manual' | 'message' | 'healthkit'  // 記録の入口（message のみメモ先頭の数値を表示から除く）
+  image_urls?: string[] | null  // message-photos バケットのパス（レガシー行はフルURL共存）
 }
 
 // 食事記録
@@ -43,8 +50,14 @@ export type MealRecord = {
   meal_type: 'breakfast' | 'lunch' | 'dinner' | 'snack'
   notes: string | null
   calories: number | null
-  images: string[] | null
+  images: string[] | null  // message-photos バケットのパス（レガシー行はフルURL共存）
+  ai_source: string | null  // AI推定の入力経路: text / photo / screenshot:<app名>、手動記録は null
   recorded_at: string
+  protein_g?: number | null
+  fat_g?: number | null
+  carbs_g?: number | null
+  estimated_by_ai?: boolean
+  ai_foods?: unknown // jsonb
 }
 
 // 運動記録
@@ -57,6 +70,34 @@ export type ExerciseRecord = {
   calories: number | null
   memo: string | null
   recorded_at: string
+  // 元のメッセージ。getExerciseRecords に withSourceMessage: true を渡したときだけ入る。
+  // 手で付けた記録（message_id が無い）・元のメッセージを読めない記録では null。
+  // 運動タブが、ワークアウトの完了報告から作られた記録を見分けるのに使う（@/lib/workout/exerciseTabRecords）
+  source_message?: ExerciseRecordSourceMessage | null
+}
+
+// 運動記録の元のメッセージ（message_id の先の messages の行のうち、タグと本文）
+export type ExerciseRecordSourceMessage = {
+  tags: string[] | null
+  content: string | null
+}
+
+// 睡眠記録
+export type SleepRecord = {
+  id: string
+  client_id: string
+  recorded_date: string                      // 'YYYY-MM-DD'
+  bed_time: string | null
+  wake_time: string | null
+  total_sleep_minutes: number | null
+  deep_minutes: number | null
+  light_minutes: number | null
+  rem_minutes: number | null
+  awake_minutes: number | null
+  wakeup_rating: 1 | 2 | 3 | null
+  source: 'manual' | 'healthkit'
+  created_at: string
+  updated_at: string
 }
 
 // メッセージ
@@ -68,7 +109,8 @@ export type Message = {
   created_at: string
   senderType: 'client' | 'trainer'
   receiverType: 'client' | 'trainer'
-  image_urls: string[]
+  image_urls: string[]  // message-photos バケットのパス（レガシー行はフルURL共存）
+  tags?: string[] | null
   is_edited: boolean
   edited_at: string | null
   read_at: string | null
@@ -77,7 +119,7 @@ export type Message = {
     id: string
     sender: string
     content: string
-    image_urls?: string[]
+    image_urls?: string[]  // message-photos バケットのパス（レガシー行はフルURL共存）
   } | null
 }
 
@@ -89,6 +131,7 @@ export type Ticket = {
   ticket_type: string
   total_sessions: number
   remaining_sessions: number
+  price_yen: number | null  // 発行時の価格スナップショット（円）。null = 価格未設定
   valid_from: string
   valid_until: string
   created_at: string
@@ -99,6 +142,7 @@ export type CreateTicketParams = {
   ticketName: string
   ticketType: string
   totalSessions: number
+  priceYen?: number | null
   validFrom: string
   validUntil: string
 }
@@ -109,6 +153,7 @@ export type UpdateTicketParams = {
   ticketType?: string
   totalSessions?: number
   remainingSessions?: number
+  priceYen?: number | null
   validFrom?: string
   validUntil?: string
 }
@@ -120,6 +165,7 @@ export type TicketTemplate = {
   template_name: string
   ticket_type: string
   total_sessions: number
+  price_yen: number | null  // 価格（円）。null = 価格未設定
   valid_months: number
   is_recurring: boolean
   created_at: string
@@ -131,6 +177,7 @@ export type CreateTicketTemplateParams = {
   templateName: string
   ticketType: string
   totalSessions: number
+  priceYen?: number | null
   validMonths: number
   isRecurring: boolean
 }
@@ -140,6 +187,7 @@ export type UpdateTicketTemplateParams = {
   templateName?: string
   ticketType?: string
   totalSessions?: number
+  priceYen?: number | null
   validMonths?: number
   isRecurring?: boolean
 }
@@ -181,10 +229,10 @@ export type ClientNote = {
   trainer_id: string
   title: string
   content: string
-  file_urls: string[]
+  file_urls: string[]  // client-notes バケットの `パス#元ファイル名` 形式（レガシー行はフルURL共存）
   is_shared: boolean
   shared_at: string | null
-  session_number: number | null
+  session_id: string | null  // 紐づくセッション（sessions.id）。任意
   created_at: string
   updated_at: string
 }
@@ -195,9 +243,9 @@ export type CreateClientNoteParams = {
   trainerId: string
   title: string
   content: string
-  fileUrls?: string[]
+  fileUrls?: string[]  // client-notes バケットの `パス#元ファイル名` 形式
   isShared?: boolean
-  sessionNumber?: number | null
+  sessionId?: string | null  // 紐づくセッション（sessions.id）。未指定・null で紐づけなし
 }
 
 // カルテ更新パラメータ
@@ -205,9 +253,9 @@ export type UpdateClientNoteParams = {
   id: string
   title?: string
   content?: string
-  fileUrls?: string[]
+  fileUrls?: string[]  // client-notes バケットの `パス#元ファイル名` 形式（レガシー行はフルURL共存）
   isShared?: boolean
-  sessionNumber?: number | null
+  sessionId?: string | null  // 紐づくセッション（sessions.id）。null で紐づけ解除
 }
 
 // ================================================
@@ -250,6 +298,19 @@ export const EXERCISE_TYPE_OPTIONS = {
   pilates: 'ピラティス',
   cardio: '有酸素運動',
   other: 'その他',
+} as const
+
+// 目覚め評価の選択肢（Mobile の WakeupRating と一致: 1=groggy, 2=okay, 3=refreshed）
+export const WAKEUP_RATING_OPTIONS = {
+  1: 'だるい',
+  2: 'まあまあ',
+  3: 'すっきり',
+} as const
+
+// 睡眠データソースの表示ラベル
+export const SLEEP_SOURCE_LABELS = {
+  manual: '手動',
+  healthkit: 'HealthKit',
 } as const
 
 // チケット種別の選択肢
@@ -306,6 +367,7 @@ export type GetExerciseRecordsParams = {
   clientId: string
   limit?: number      // 取得件数（デフォルト: 20）
   offset?: number     // オフセット（デフォルト: 0）
+  withSourceMessage?: boolean  // 元のメッセージ（タグと本文）も embed する（デフォルト: false）
 }
 
 // 運動記録取得結果

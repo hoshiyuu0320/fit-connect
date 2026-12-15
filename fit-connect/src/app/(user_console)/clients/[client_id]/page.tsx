@@ -10,8 +10,10 @@ import { getExerciseRecords } from '@/lib/supabase/getExerciseRecords'
 import { getTickets } from '@/lib/supabase/getTickets'
 import { getClientNotes } from '@/lib/supabase/getClientNotes'
 import { getClientAssignments } from '@/lib/supabase/getClientAssignments'
+import { getSleepRecords } from '@/lib/supabase/getSleepRecords'
+import { latestWeightRecord, weightChangeSince } from '@/lib/weight/weightRecordSelectors'
 import { supabase } from '@/lib/supabase'
-import type { ClientDetail, WeightRecord, MealRecord, ExerciseRecord, Ticket, ClientNote } from '@/types/client'
+import type { ClientDetail, WeightRecord, MealRecord, ExerciseRecord, Ticket, ClientNote, SleepRecord } from '@/types/client'
 import type { WorkoutAssignment } from '@/types/workout'
 import type { BmrFormula } from '@/utils/weightPrediction'
 import { ClientHeader } from './_components/ClientHeader'
@@ -22,12 +24,14 @@ import { ExerciseTab } from './_components/ExerciseTab'
 import { NotesTab } from './_components/NotesTab'
 import { TicketsTab } from './_components/TicketsTab'
 import { SessionTab } from './_components/SessionTab'
-import { BarChart3, Scale, UtensilsCrossed, Dumbbell, ClipboardList, Ticket as TicketIcon } from 'lucide-react'
+import { SleepTab } from './_components/SleepTab'
+import { BarChart3, Scale, UtensilsCrossed, Dumbbell, ClipboardList, Ticket as TicketIcon, Moon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 const TABS: { value: string; label: string; icon: LucideIcon }[] = [
   { value: 'summary', label: 'サマリー', icon: BarChart3 },
   { value: 'weight', label: '体重', icon: Scale },
+  { value: 'sleep', label: '睡眠', icon: Moon },
   { value: 'meal', label: '食事', icon: UtensilsCrossed },
   { value: 'exercise', label: '運動', icon: Dumbbell },
   { value: 'notes', label: 'カルテ', icon: ClipboardList },
@@ -39,7 +43,7 @@ export default function ClientDetailPage() {
   const searchParams = useSearchParams()
   const clientId = params.client_id as string
   const tabParam = searchParams.get('tab')
-  const validTabs = ['summary', 'weight', 'meal', 'exercise', 'notes', 'tickets']
+  const validTabs = ['summary', 'weight', 'sleep', 'meal', 'exercise', 'notes', 'tickets']
   const initialTab = tabParam && validTabs.includes(tabParam) ? tabParam : 'summary'
 
   const [activeTab, setActiveTab] = useState(initialTab)
@@ -50,6 +54,7 @@ export default function ClientDetailPage() {
   const [tickets, setTickets] = useState<Ticket[]>([])
   const [notes, setNotes] = useState<ClientNote[]>([])
   const [workoutAssignments, setWorkoutAssignments] = useState<WorkoutAssignment[]>([])
+  const [sleepRecords, setSleepRecords] = useState<SleepRecord[]>([])
   const [trainerId, setTrainerId] = useState<string>('')
   const [loading, setLoading] = useState(true)
   const [mode, setMode] = useState<'info' | 'session'>('info')
@@ -64,14 +69,16 @@ export default function ClientDetailPage() {
           setTrainerId(user.id)
         }
 
-        const [clientData, weights, meals, exercises, ticketsData, notesData, assignmentsData] = await Promise.all([
+        const [clientData, weights, meals, exercises, ticketsData, notesData, assignmentsData, sleeps] = await Promise.all([
           getClientDetail(clientId),
           getWeightRecords(clientId),
           getMealRecords({ clientId, limit: 100 }),
-          getExerciseRecords({ clientId, limit: 100 }),
+          // 運動タブが完了報告から作られた記録を見分けるため、元のメッセージも読む
+          getExerciseRecords({ clientId, limit: 100, withSourceMessage: true }),
           getTickets(clientId),
           getClientNotes(clientId),
           getClientAssignments(clientId),
+          getSleepRecords(clientId),
         ])
         setClient(clientData)
         setWeightRecords(weights)
@@ -80,6 +87,7 @@ export default function ClientDetailPage() {
         setTickets(ticketsData)
         setNotes(notesData)
         setWorkoutAssignments(assignmentsData)
+        setSleepRecords(sleeps)
       } catch (error) {
         console.error('データ取得エラー：', error)
       } finally {
@@ -95,7 +103,7 @@ export default function ClientDetailPage() {
       const refetch = async () => {
         try {
           const [exercises, assignmentsData] = await Promise.all([
-            getExerciseRecords({ clientId, limit: 100 }),
+            getExerciseRecords({ clientId, limit: 100, withSourceMessage: true }),
             getClientAssignments(clientId),
           ])
           setExerciseRecords(exercises.data)
@@ -171,18 +179,10 @@ export default function ClientDetailPage() {
     )
   }
 
-  // KPI 計算
-  const currentWeight = weightRecords[0]?.weight ?? null
-  const thirtyDaysAgo = new Date()
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
-  const oldRecord = weightRecords.find(
-    (r) => new Date(r.recorded_at) <= thirtyDaysAgo
-  )
-  const weightChange =
-    currentWeight !== null && oldRecord
-      ? Math.round((currentWeight - oldRecord.weight) * 10) / 10
-      : null
+  // KPI 計算（weightRecords は古い順で届くため、並び順に依存しないヘルパーで最新・30日前を求める）
   const now = new Date()
+  const currentWeight = latestWeightRecord(weightRecords)?.weight ?? null
+  const weightChange = weightChangeSince(weightRecords, now)
   const remainingTickets = tickets
     .filter((t) => new Date(t.valid_until) >= now)
     .reduce((sum, t) => sum + t.remaining_sessions, 0)
@@ -280,6 +280,8 @@ export default function ClientDetailPage() {
                 clientAge={client.age}
                 clientGender={client.gender}
                 bmrFormula={bmrFormula}
+                sleepRecords={sleepRecords}
+                clientId={clientId}
               />
             </TabsContent>
 
@@ -299,6 +301,10 @@ export default function ClientDetailPage() {
                 bmrFormula={bmrFormula}
                 onBmrFormulaChange={setBmrFormula}
               />
+            </TabsContent>
+
+            <TabsContent value="sleep">
+              <SleepTab sleepRecords={sleepRecords} clientId={clientId} />
             </TabsContent>
 
             <TabsContent value="exercise">

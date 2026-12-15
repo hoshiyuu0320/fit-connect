@@ -1,8 +1,8 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:fit_connect_mobile/features/meal_records/models/meal_record_model.dart';
-import 'package:fit_connect_mobile/features/meal_records/data/meal_repository.dart';
-import 'package:fit_connect_mobile/features/auth/providers/current_user_provider.dart';
-import 'package:fit_connect_mobile/shared/models/period_filter.dart';
+import 'package:pocket_buddy/features/meal_records/models/meal_record_model.dart';
+import 'package:pocket_buddy/features/meal_records/data/meal_repository.dart';
+import 'package:pocket_buddy/features/auth/providers/current_user_provider.dart';
+import 'package:pocket_buddy/shared/models/period_filter.dart';
 
 part 'meal_records_provider.g.dart';
 
@@ -33,60 +33,6 @@ class MealRecords extends _$MealRecords {
       startDate: startDate,
       endDate: endDate,
     );
-  }
-
-  /// 食事記録を追加
-  Future<void> addRecord({
-    required String mealType,
-    String? notes,
-    List<String>? images,
-    double? calories,
-    DateTime? recordedAt,
-  }) async {
-    final clientId = ref.read(currentClientIdProvider);
-    if (clientId == null) throw Exception('Client not found');
-
-    final repository = ref.read(mealRepositoryProvider);
-    await repository.createMealRecord(
-      clientId: clientId,
-      mealType: mealType,
-      notes: notes,
-      images: images,
-      calories: calories,
-      recordedAt: recordedAt,
-    );
-
-    ref.invalidateSelf();
-  }
-
-  /// 食事記録を更新
-  Future<void> updateRecord({
-    required String id,
-    String? mealType,
-    String? notes,
-    List<String>? images,
-    double? calories,
-    DateTime? recordedAt,
-  }) async {
-    final repository = ref.read(mealRepositoryProvider);
-    await repository.updateMealRecord(
-      id: id,
-      mealType: mealType,
-      notes: notes,
-      images: images,
-      calories: calories,
-      recordedAt: recordedAt,
-    );
-
-    ref.invalidateSelf();
-  }
-
-  /// 食事記録を削除
-  Future<void> deleteRecord(String id) async {
-    final repository = ref.read(mealRepositoryProvider);
-    await repository.deleteMealRecord(id);
-
-    ref.invalidateSelf();
   }
 }
 

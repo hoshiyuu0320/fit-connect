@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { format } from 'date-fns'
 import { Ticket } from 'lucide-react'
+import { StorageImg } from '@/components/common/StorageImg'
 import type { TicketWithClient, Client } from '@/types/client'
 import { TICKET_TYPE_OPTIONS } from '@/types/client'
 import { EditIssuedTicketModal } from './EditIssuedTicketModal'
@@ -101,6 +102,9 @@ export function IssuedTicketList({ tickets, clients, onRefetch }: IssuedTicketLi
               <th className="px-4 py-3 text-left text-[11px] font-semibold text-[#94A3B8] tracking-wider">
                 種別
               </th>
+              <th className="px-4 py-3 text-right text-[11px] font-semibold text-[#94A3B8] tracking-wider">
+                価格
+              </th>
               <th className="px-4 py-3 text-left text-[11px] font-semibold text-[#94A3B8] tracking-wider">
                 残回数
               </th>
@@ -147,15 +151,12 @@ export function IssuedTicketList({ tickets, clients, onRefetch }: IssuedTicketLi
                     style={{ borderBottom: isLast ? 'none' : '1px solid #E2E8F0', opacity: isExpired ? 0.5 : 1 }}
                   >
                     <div className="flex items-center gap-2">
-                      {(() => {
-                        const clientImage = clients.find(c => c.client_id === ticket.client_id)?.profile_image_url
-                        return clientImage ? (
-                          <img
-                            src={clientImage}
-                            alt={ticket.client_name ?? ''}
-                            className="w-7 h-7 rounded-full object-cover flex-shrink-0"
-                          />
-                        ) : (
+                      <StorageImg
+                        value={clients.find(c => c.client_id === ticket.client_id)?.profile_image_url}
+                        bucket="client-avatars"
+                        alt={ticket.client_name ?? ''}
+                        className="w-7 h-7 rounded-full object-cover flex-shrink-0"
+                        fallback={
                           <div
                             className="w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-semibold flex-shrink-0"
                             style={{
@@ -166,8 +167,8 @@ export function IssuedTicketList({ tickets, clients, onRefetch }: IssuedTicketLi
                           >
                             {ticket.client_name?.charAt(0) ?? '?'}
                           </div>
-                        )
-                      })()}
+                        }
+                      />
                       <span>{ticket.client_name}</span>
                     </div>
                   </td>
@@ -196,6 +197,16 @@ export function IssuedTicketList({ tickets, clients, onRefetch }: IssuedTicketLi
                       {TICKET_TYPE_OPTIONS[ticket.ticket_type as keyof typeof TICKET_TYPE_OPTIONS] ||
                         ticket.ticket_type}
                     </span>
+                  </td>
+
+                  {/* 価格 */}
+                  <td
+                    className="px-4 py-3 text-[13px] text-[#0F172A] text-right tabular-nums"
+                    style={{ borderBottom: isLast ? 'none' : '1px solid #E2E8F0', opacity: isExpired ? 0.5 : 1 }}
+                  >
+                    {ticket.price_yen != null
+                      ? `¥${ticket.price_yen.toLocaleString('ja-JP')}`
+                      : '—'}
                   </td>
 
                   {/* 残回数 + プログレスバー */}

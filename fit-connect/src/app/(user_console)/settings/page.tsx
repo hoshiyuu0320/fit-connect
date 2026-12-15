@@ -5,9 +5,11 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { getTrainerDetail } from '@/lib/supabase/getTrainerDetail'
 import { useUserStore } from '@/store/userStore'
+import { useTriageBadgeStore } from '@/store/triageBadgeStore'
 import { ProfileSection } from '@/components/settings/ProfileSection'
 import { ScheduleSection } from '@/components/settings/ScheduleSection'
 import { NotificationSection } from '@/components/settings/NotificationSection'
+import { BillingSection } from '@/components/settings/BillingSection'
 import { AccountSection } from '@/components/settings/AccountSection'
 import type { Trainer } from '@/types/trainer'
 
@@ -72,6 +74,8 @@ export default function SettingsPage() {
   const handleLogout = async () => {
     await supabase.auth.signOut()
     useUserStore.getState().clearUser()
+    // クライアント側の遷移ではストアが残るので、次にログインしたアカウントに前の「今日の対応」の人数を出さない
+    useTriageBadgeStore.getState().reset()
     router.push('/login')
   }
 
@@ -91,6 +95,9 @@ export default function SettingsPage() {
 
         {/* 通知設定 */}
         <NotificationSection trainerId={trainer.id} />
+
+        {/* プラン・お支払い */}
+        <BillingSection />
 
         {/* アカウント管理 */}
         <AccountSection onLogout={handleLogout} />

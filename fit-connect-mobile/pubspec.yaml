@@ -1,5 +1,5 @@
-name: fit_connect_mobile
-description: "FIT-CONNECT クライアント向けモバイルアプリ"
+name: pocket_buddy
+description: "Pocket Buddy クライアント向けモバイルアプリ"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -33,13 +33,17 @@ dependencies:
   # Google認証
   google_sign_in: ^6.2.2
 
+  # Apple認証（App Store Guideline 4.8 対応）
+  sign_in_with_apple: ^8.1.0
+  crypto: ^3.0.7
+
   # QRコード
   mobile_scanner: ^7.1.4
   qr_flutter: ^4.1.0
 
   # Firebase
-  firebase_core: ^3.8.1
-  firebase_messaging: ^15.1.5
+  firebase_core: ^4.13.0
+  firebase_messaging: ^16.5.0
   flutter_local_notifications: ^18.0.1
 
   # 環境変数
@@ -51,6 +55,7 @@ dependencies:
   # その他
   intl: ^0.19.0
   url_launcher: ^6.3.1
+  package_info_plus: ^8.3.1
   share_plus: ^10.1.1
   path_provider: ^2.1.5
   logger: ^2.5.0
@@ -58,6 +63,13 @@ dependencies:
   shared_preferences: ^2.5.4
   flutter_svg: ^2.2.4
   app_settings: ^5.1.1
+  timezone: ^0.10.1
+
+# lucide_icons 0.257.0 は Flutter の IconData final 化に非対応のため、
+# third_party/ にコピーしてパッチした版で上書きする（詳細: third_party/lucide_icons/lib/src/icon_data.dart）
+dependency_overrides:
+  lucide_icons:
+    path: third_party/lucide_icons
 
 dev_dependencies:
   flutter_test:

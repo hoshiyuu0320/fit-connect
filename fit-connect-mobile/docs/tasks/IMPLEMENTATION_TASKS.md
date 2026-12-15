@@ -1,9 +1,9 @@
 # FIT-CONNECT Mobile - 実装タスク一覧
 
 **作成日**: 2025年12月30日
-**バージョン**: 3.7
+**バージョン**: 3.9
 **進捗状況**: 全体 99% 完了
-**最終更新**: 2026年2月23日 - タグ入力UX改善（クイックアクション＋構造化フォーム）
+**最終更新**: 2026年12月13日 - Pocket Buddy のポケットアイコンに差し替え（iOS / Android、通知アイコンを含む）
 
 ---
 
@@ -100,9 +100,9 @@
   - ✅ iOSローカライゼーション設定（日本語UI）
 - ✅ **目標達成機能実装**
   - ✅ GoalAchievementProvider作成（達成状態監視）
-  - ✅ GoalAchievementOverlay作成（Confettiアニメーション付きお祝いモーダル）
-  - ✅ MainScreenに達成検知・お祝い表示ロジック追加
-  - ✅ GoalCard達成時の特別表示（ゴールド背景、トロフィーアイコン）
+  - ✅ GoalAchievementOverlay作成（Confettiアニメーション付きお祝いモーダル）※ 2026-10-04 再デザインにより削除済み（ファイルごと削除）
+  - ✅ MainScreenに達成検知・お祝い表示ロジック追加 ※ 2026-10-04 再デザインにより削除済み（`goal_achievement_provider.dart` は未使用のまま残置）
+  - ✅ GoalCard達成時の特別表示（ゴールド背景、トロフィーアイコン）※ 2026-10-04 再デザインにより削除済み（達成は演出なしの静かなカード）
   - ✅ UIプレビュー関数作成（GoalCard - In Progress / Achieved）
 - ✅ **UI日本語対応（ローカライゼーション）**
   - ✅ GoalCard: 全ラベル日本語化（目標進捗、現在、目標、残り/達成/超過、達成率、期限）
@@ -185,6 +185,98 @@
 
 ## 最新の変更履歴
 
+### 2026年12月13日
+
+#### 21. Pocket Buddy のアプリアイコンに差し替え
+
+**ブランチ**: `feature/pocket-buddy-app-icon`（`develop/1.0.0` から分岐）
+**詳細**: [アプリアイコン制作・再生成手順](2026-10-12-app-icon.md)
+
+- アプリ名の変更（Pocket Buddy）に合わせて、FC モノグラムを「ポケットから吹き出しが顔を出す」アイコンに差し替えた。ライトグレーの背景、ティールのポケット、ミントの吹き出しの3色で、ポケットの中央にハートと波形を入れている
+- `assets/branding/fit-connect-app-icon.png` を新しい 1024×1024 の不透明マスターに置き換えた。生成スクリプトが参照するため、ファイル名は変えていない
+- iOS AppIcon 15 PNG と Android launcher 5 PNG を、新しいマスターから作り直した。作業環境で `sips` を使えなかったため、`tool/generate_app_icons.py` ではなく Pillow の LANCZOS で縮小した
+- Android 通知アイコン `ic_stat_fit_connect.xml` を、白い吹き出し・ポケット・ハートのシルエットに変更した。ファイル名と参照元は変えていない
+
+**検証**: 21 PNG のサイズ・不透明性、マスターと 29〜180px 画像の目視、通知用 drawable の XML と 24〜96px の形（SVG として描画）の目視、`git diff --check` は成功。`tool/generate_app_icons.py` での再生成、iOS `actool`、Android `aapt2`、`flutter test`、アプリ全体のビルド、iOS Simulator / Android Emulator での表示確認は未実施。
+
+### 2026年10月12日
+
+#### 20. FIT-CONNECT アプリアイコン作成
+
+**ブランチ**: `feature/mobile-app-icon`（`develop/1.0.0` から分岐）
+**詳細**: [アプリアイコン制作・再生成手順](2026-10-12-app-icon.md)
+
+- ティール背景に白い F と C、ミントのアクセントを組み合わせた FC モノグラムを採用
+- `assets/branding/fit-connect-app-icon.png` に 1024×1024 の不透明マスターを保存
+- iOS AppIcon 15 PNG と Android launcher 5 PNG に同じ FC アイコンを適用
+- `tool/generate_app_icons.py` で同じマスターから各サイズを再生成できるようにした
+
+- Android通知には透明背景・白い FC の専用 VectorDrawable を追加し、ローカル通知と FCM の既定アイコンを統一
+
+**検証**: 20画像のサイズ・不透明性、48px目視、ランチャー変更時点の `git diff --check` は成功。iOS `actool` と Android 5密度PNGの `aapt2 compile` は終了コード0。通知用 drawable を含む全Androidリソースの `aapt2 compile --dir` と、Android 36の `android.jar`・Gradle値を解決した一時Manifestによる `aapt2 link` も成功（Gradleの全体ビルドではない）。最終FCアイコンの `actool` は警告なし。最終差分の `git diff --check` も成功。Simulator / Emulator 表示は未実施（作業worktreeに `dev_login.json` がなく、QAスキルが必須とする設定付きアプリビルドを実行していない）。詳細は上記制作手順に記録。
+
+### 2026年10月4日
+
+#### 19. モバイル再デザイン（Claude Design の再デザイン案に合わせる）
+
+**ブランチ**: `feature/mobile-redesign`（`develop/1.0.0` から分岐）
+**詳細**: `docs/tasks/2026-10-04-mobile-redesign-spec.md`（トークン・共通部品・画面担当への指示・付録A）と `docs/tasks/2026-10-04-mobile-redesign-appendix-b.md`（行・囲み・ボタン・グラフの共通部品）を参照。
+
+**目的**: 見た目だけを再デザイン案に合わせる。5タブと画面構成は現行のまま。
+
+**実施内容**:
+- 5タブと詳細画面を再デザインに合わせた: ホーム／メッセージ／プラン／記録（サマリ・体重・食事・運動・睡眠・ノートの6タブ）／設定／セッション一覧／カルテ詳細／ヘルスケア設定
+- 下部ナビを5タブの浮遊カプセルに変更（`FcBottomNav` / `FcBottomNavLayout`。新着メッセージは数字のない点で示す）
+- 共通部品 `lib/shared/widgets/fc/`（`Fc*`）と、トークン `lib/core/theme/`（`app_colors.dart` の `AppColors.of(context)`、`app_spacing.dart`、`app_text_styles.dart`、`app_theme.dart`）を新設
+- データ層（`models/` `data/` `providers/`）は変更なし
+- 認証・オンボーディング等の再デザイン案に個別デザインが無い画面は、テーマと配色の仕上げのみ
+
+**削除済み（再デザインにより）**:
+- `GoalAchievementOverlay`（目標達成の祝福演出）、`TrainerStatusCard`（トレーナーのオンライン表示）、`NutritionTrendChart`（旧 fl_chart の栄養トレンド）、`SessionStatusBadge` / `SessionMetaChip`（セッションのステータス・メタ表示。セッション一覧は独自実装）
+- `goal_achievement_provider.dart` など、参照が無くなった provider は未使用（データ層のため残置。削除はしていない）
+
+**ホーム画面の主な変更**: 目標の達成率（％）と進捗バーを「現在／目標／目標まで」と開始時の体重に置き換え、トレーナーのオンライン表示を最新コメントのカードに置き換えた。ホーム用に軽量な「最新のトレーナーのコメント」provider（`lib/features/home/providers/latest_trainer_comment_provider.dart`）を新設した（Realtime は購読しない）。トレーナー名の表示は共通ヘルパー `lib/shared/utils/trainer_name.dart` の `trainerDisplayName` に統一した（「田中」でも「田中トレーナー」でも同じ表示）。
+
+**検証**:
+- 変更前: `flutter analyze lib test` 102 件（warning 2）、`flutter test` 253 件
+- 変更後: `flutter analyze lib test` 59 件（error 0・warning 0。すべて info）、`flutter test` 1266 件すべて成功
+
+**未対応・別タスクの候補**:
+1. 食事・運動のリポジトリの期間境界が JST で 9 時間ずれる（`getMealRecordCounts`・`getWeeklyExerciseData` などが `toIso8601String()`〈Z なし〉で問い合わせている）。データ層なので別タスク → フェーズ8.10 で対応（2026-12-05、ブランチ `fix/records-date-range`。体重・目標・メッセージの編集の時刻も合わせて直した。横断のタスク表を参照）
+2. ホームの「運動 N日」は記録件数（`weeklyExerciseCountProvider`）で、同じ日に複数記録するとずれる
+3. ホーム用の軽量な「最新のトレーナーのコメント」provider を新設した（`lib/features/home/providers/latest_trainer_comment_provider.dart`）。メッセージ画面側の provider とは別
+4. アカウント削除の最終確認ダイアログの `isDeleting` が、ダイアログの `builder` 内の変数になっている
+5. `confetti` パッケージが lib から参照されなくなった（`pubspec.yaml` は未変更）
+6. `FcButton.block` / `FcButton.text` の `expand: true` は `IntrinsicHeight` や `AlertDialog` の中で使えない
+7. セッションのリマインドの文言は実装（前日 20:00 の 1 回）に合わせて「前日の夜にお知らせ」にした（正本は「前日と当日の朝」）
+8. ワークアウト完了メッセージ本文の絵文字（🔥 / 💬）は、Web の `recordCardParser.ts` が解析するため維持した
+
+---
+
+### 2026年7月5日
+
+#### 18. 睡眠記録を記録タブへ統合
+
+**目的**: 睡眠記録を「記録タブ」の新サブタブ『睡眠』へ移し、ホームでは独立カードを廃止して「今日のまとめ」カードの睡眠行に統合する。UI再配置のみでデータ層（Provider / Model / Supabase）は変更なし。
+
+**新規作成ファイル**:
+- `lib/features/sleep_records/presentation/widgets/wakeup_record_sheet.dart` — 寝起き記録ボトムシートの共通化（`showWakeupRecordSheet` / `wakeupRatingIcon` / `wakeupRatingColor`、連打ガード付き）
+
+**改修ファイル**:
+- `lib/features/sleep_records/presentation/screens/sleep_record_screen.dart` — AppBar/Scaffold を撤去しタブ埋め込み用本体に（`onRefresh` + RefreshIndicator、`AlwaysScrollableScrollPhysics`）
+- `lib/features/home/presentation/screens/records_screen.dart` — ConsumerStatefulWidget 化、6タブ化（サマリ/体重/食事/運動/睡眠/ノート）、睡眠タブ選択時のみ AppBar 同期ボタン（`_onSyncSleep`: syncManual + provider invalidate + SnackBar）
+- `lib/features/home/presentation/widgets/daily_summary_card.dart` — 睡眠行を末尾に追加（HealthKit=睡眠時間 / 手動=評価アイコン+ラベル / 未記録=「記録」ミニボタン→その場でボトムシート。プレビュー3状態対応）
+- `lib/features/home/presentation/screens/home_screen.dart` — 独立 SleepSummaryCard 削除、`onSleepTap` → 記録タブ睡眠(index 4) 遷移配線
+
+**削除ファイル**:
+- `lib/features/sleep_records/presentation/widgets/sleep_summary_card.dart` — 統合により不要
+
+**機能詳細**:
+- 記録タブ並び: サマリ / 体重 / 食事 / 運動 / 睡眠 / ノート（ノートは index 4→5 へ移動、外部からの旧 index 4 遷移は grep で不存在を確認済み）
+- HealthKit 同期は AppBar ボタン（睡眠タブのみ表示・同期中スピナー）と pull-to-refresh で同一処理を共有
+- ホーム睡眠行: 行タップ=記録タブ『睡眠』へ遷移 / 寝起き未記録の日のみ「記録」ボタンでホーム完結のボトムシート
+- 朝の自動起床ダイアログ（morning_wakeup_dialog）は従来どおり（スコープ外・無変更）
+
 ### 2026年2月23日
 
 #### 17. タグ入力UX改善
@@ -227,7 +319,7 @@
 - ワークアウト系: workout_screen, weekly_mini_calendar, overdue_assignment_card
 - ノート系: client_notes_screen, client_note_detail_screen, note_card
 - 認証系: welcome_screen, login_screen, onboarding_screen, profile_setup_screen, trainer_confirm_screen, invite_code_screen, registration_complete_screen
-- その他: trainer_status_card
+- その他: trainer_status_card（2026-10-04 再デザインにより削除済み）
 
 **実装内容**:
 
@@ -1306,4 +1398,4 @@ supabase/
 
 ---
 
-**最終更新**: 2026年2月23日 - ワークアウト機能実装完了（v3.6）
+**最終更新**: 2026年12月13日 - Pocket Buddy のポケットアイコンに差し替え（iOS / Android、通知アイコンを含む）

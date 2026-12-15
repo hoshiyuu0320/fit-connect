@@ -1,5 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
-import 'package:fit_connect_mobile/shared/utils/date_time_converter.dart';
+import 'package:pocket_buddy/shared/utils/date_time_converter.dart';
 
 part 'weight_record_model.g.dart';
 
@@ -13,7 +13,7 @@ class WeightRecord {
   @DateTimeConverter()
   @JsonKey(name: 'recorded_at')
   final DateTime recordedAt;
-  final String source; // 'message' | 'healthkit'
+  final String source; // 'manual' | 'message' | 'healthkit'
   @JsonKey(name: 'message_id')
   final String? messageId;
   @DateTimeConverter()

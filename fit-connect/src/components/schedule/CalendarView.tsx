@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { supabase } from '@/lib/supabase';
 import { getSessions, Session } from '@/lib/supabase/getSessions';
 import { updateSession } from '@/lib/supabase/updateSession';
+import { useClientSessionOptions } from '@/hooks/useClientSessionOptions';
+import { CreateNoteModal } from '@/components/notes/CreateNoteModal';
 import { ClientSelector } from '@/components/workout/ClientSelector';
 import { TemplatePanel } from '@/components/workout/TemplatePanel';
 import TicketSelectModal from '@/components/workout/TicketSelectModal';
@@ -82,6 +84,9 @@ export default function CalendarView() {
     const [searchQuery, setSearchQuery] = useState('');
     const [draggedSession, setDraggedSession] = useState<Session | null>(null);
 
+    // 「カルテを書く」導線（セッション詳細 → カルテ作成モーダル）
+    const [noteSession, setNoteSession] = useState<Session | null>(null);
+
     // 追加 state
     const [trainerId, setTrainerId] = useState('');
     const [selectedClientId, setSelectedClientId] = useState<string | null>(initialClientId);
@@ -136,7 +141,7 @@ export default function CalendarView() {
     const fetchTemplates = useCallback(async () => {
         if (!trainerId) return;
         try {
-            const res = await fetch(`/api/workout-plans?trainerId=${trainerId}`);
+            const res = await fetch('/api/workout-plans');
             if (res.ok) {
                 const json = await res.json();
                 setTemplates(json.data || []);
@@ -162,7 +167,7 @@ export default function CalendarView() {
             const weekStart = format(start, 'yyyy-MM-dd');
             const weekEnd = format(end, 'yyyy-MM-dd');
             const res = await fetch(
-                `/api/workout-assignments?trainerId=${trainerId}&clientId=${selectedClientId}&weekStart=${weekStart}&weekEnd=${weekEnd}`
+                `/api/workout-assignments?clientId=${selectedClientId}&weekStart=${weekStart}&weekEnd=${weekEnd}`
             );
             if (res.ok) {
                 const json = await res.json();
@@ -176,6 +181,23 @@ export default function CalendarView() {
     useEffect(() => {
         fetchAssignments();
     }, [fetchAssignments]);
+
+    // カルテ作成モーダルの「対象セッション」選択肢（開いたクライアントの分だけ取得）
+    const {
+        sessions: noteSessionOptions,
+        status: noteSessionOptionsStatus,
+    } = useClientSessionOptions(noteSession?.client_id ?? null);
+
+    // セッション詳細 →「カルテを書く」／保存で「完了」に変わった直後：
+    // 詳細モーダルを閉じ、そのセッションを選択済みでカルテ作成モーダルを開く
+    const handleWriteNote = (session: Session) => {
+        setIsModalOpen(false);
+        setNoteSession(session);
+    };
+
+    const closeNoteModal = () => {
+        setNoteSession(null);
+    };
 
     const navigateDate = (direction: 'prev' | 'next' | 'today') => {
         if (direction === 'today') {
@@ -319,7 +341,6 @@ export default function CalendarView() {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
-                            trainerId,
                             clientId: selectedClientId,
                             planId: plan.id,
                             assignedDate: dropDate,
@@ -368,7 +389,6 @@ export default function CalendarView() {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    trainerId,
                     clientId: selectedClientId,
                     planId: pendingDrop.planId,
                     assignedDate: pendingDrop.date,
@@ -464,7 +484,6 @@ export default function CalendarView() {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        trainerId,
                         clientId,
                         planId: plan.id,
                         assignedDate: date,
@@ -476,7 +495,7 @@ export default function CalendarView() {
                     const start = startOfWeek(startOfMonth(currentDate!), { weekStartsOn: 1 });
                     const end = addDays(start, 41);
                     const assignRes = await fetch(
-                        `/api/workout-assignments?trainerId=${trainerId}&clientId=${clientId}&weekStart=${format(start, 'yyyy-MM-dd')}&weekEnd=${format(end, 'yyyy-MM-dd')}`
+                        `/api/workout-assignments?clientId=${clientId}&weekStart=${format(start, 'yyyy-MM-dd')}&weekEnd=${format(end, 'yyyy-MM-dd')}`
                     );
                     if (assignRes.ok) {
                         const json = await assignRes.json();
@@ -494,119 +513,123 @@ export default function CalendarView() {
         const days = visibleDays();
         return (
             <div className="flex flex-col h-full overflow-hidden" style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '6px' }}>
-                {/* Header */}
-                <div className="flex" style={{ borderBottom: '1px solid #E2E8F0' }}>
-                    <div className="w-16 flex-shrink-0" style={{ borderRight: '1px solid #E2E8F0', backgroundColor: '#F8FAFC' }}></div>
-                    <div className={`flex-1 grid ${viewMode === 'day' ? 'grid-cols-1' : 'grid-cols-7'}`}>
-                        {days.map((day, i) => {
-                            const isToday = isSameDay(day, new Date());
-                            return (
-                                <div key={i} className="py-3 text-center" style={{ borderRight: '1px solid #F1F5F9', backgroundColor: isToday ? 'rgba(20,184,166,0.04)' : undefined }}>
-                                    <div className="text-xs font-semibold tracking-wider" style={{ color: isToday ? '#14B8A6' : '#94A3B8' }}>
-                                        {format(day, 'E', { locale: ja })}
-                                    </div>
-                                    <div className="mt-1 text-xl font-medium" style={{ color: isToday ? '#14B8A6' : '#0F172A' }}>
-                                        {format(day, 'd')}
-                                    </div>
+                    {/* ヘッダーと終日エリアも縦スクロールの中に置き、上に固定する。
+                        外に置くと、スクロールバーの幅だけ下のグリッドが狭くなり、列の罫線がずれる（#128） */}
+                    <div className="flex-1 overflow-y-auto relative">
+                        <div className="sticky top-0 z-30" style={{ backgroundColor: '#fff' }}>
+                            {/* Header */}
+                            <div className="flex" style={{ borderBottom: '1px solid #E2E8F0' }}>
+                                <div className="w-16 flex-shrink-0" style={{ borderRight: '1px solid #E2E8F0', backgroundColor: '#F8FAFC' }}></div>
+                                <div className={`flex-1 grid ${viewMode === 'day' ? 'grid-cols-1' : 'grid-cols-7'}`}>
+                                    {days.map((day, i) => {
+                                        const isToday = isSameDay(day, new Date());
+                                        return (
+                                            <div key={i} className="py-3 text-center" style={{ borderRight: '1px solid #F1F5F9', backgroundColor: isToday ? 'rgba(20,184,166,0.04)' : undefined }}>
+                                                <div className="text-xs font-semibold tracking-wider" style={{ color: isToday ? '#14B8A6' : '#94A3B8' }}>
+                                                    {format(day, 'E', { locale: ja })}
+                                                </div>
+                                                <div className="mt-1 text-xl font-medium" style={{ color: isToday ? '#14B8A6' : '#0F172A' }}>
+                                                    {format(day, 'd')}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
                                 </div>
-                            );
-                        })}
-                    </div>
-                </div>
-
-                {/* All-day エリア (アサインメント) */}
-                {selectedClientId && days.some(day => assignments.some(a => a.assigned_date === format(day, 'yyyy-MM-dd') && a.plan?.plan_type !== 'session')) && (
-                    <div className="flex" style={{ borderBottom: '1px solid #E2E8F0', backgroundColor: '#FAFBFC' }}>
-                        <div className="w-16 flex-shrink-0 flex items-center justify-center" style={{ borderRight: '1px solid #E2E8F0' }}>
-                            <span className="text-[10px]" style={{ color: '#94A3B8' }}>終日</span>
-                        </div>
-                        <div className={`flex-1 grid ${viewMode === 'day' ? 'grid-cols-1' : 'grid-cols-7'}`}>
-                            {days.map((day, i) => {
-                                const dayStr = format(day, 'yyyy-MM-dd');
-                                const dayAssignments = assignments.filter(a => a.assigned_date === dayStr && a.plan?.plan_type !== 'session');
-                                return (
-                                    <div key={i} className="px-1 py-1 last:border-r-0 min-h-[32px] space-y-0.5" style={{ borderRight: '1px solid #F1F5F9' }}>
-                                        {dayAssignments.map(a => (
-                                            <AssignmentMiniCard key={a.id} assignment={a} viewMode={viewMode} onDelete={handleDeleteAssignment} />
-                                        ))}
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </div>
-                )}
-
-                {/* Grid Scrollable Area */}
-                <div className="flex-1 overflow-y-auto relative">
-                    <div className="flex min-h-[1360px]">
-                        {/* Time Column */}
-                        <div className="w-16 flex-shrink-0 text-xs font-medium sticky left-0 z-20 pb-[50px]" style={{ borderRight: '1px solid #E2E8F0', backgroundColor: '#fff', color: '#94A3B8' }}>
-                            {HOURS.map(hour => (
-                                <div key={hour} className="h-20 relative" style={{ borderBottom: '1px solid #F1F5F9' }}>
-                                    <span className="absolute top-1 right-2 bg-white px-1">
-                                        {hour}:00
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
-
-                        {/* Days Columns */}
-                        <div className={`flex-1 grid ${viewMode === 'day' ? 'grid-cols-1' : 'grid-cols-7'} relative`}>
-                            {/* Grid Lines Background */}
-                            <div className={`absolute inset-0 grid ${viewMode === 'day' ? 'grid-cols-1' : 'grid-cols-7'} pointer-events-none`}>
-                                {days.map((_, i) => (
-                                    <div key={i} className="h-full" style={{ borderRight: '1px solid #F1F5F9' }}></div>
-                                ))}
                             </div>
 
-                            {/* Horizontal Hour Lines Background */}
-                            <div className="absolute inset-0 flex flex-col pointer-events-none pb-[50px]">
-                                {HOURS.map((_, i) => (
-                                    <div key={i} className="h-20 w-full" style={{ borderBottom: '1px solid #F1F5F9' }}></div>
-                                ))}
-                            </div>
-
-                            {/* Interactive Slots & Events */}
-                            {days.map((day, dayIndex) => (
-                                <div key={dayIndex} className="relative h-full">
-                                    {/* Droppable Time Slots */}
-                                    {HOURS.map((hour) => (
-                                        <TimeSlotCell
-                                            key={hour}
-                                            dateStr={format(day, 'yyyy-MM-dd')}
-                                            hour={hour}
-                                            onClick={() => handleSlotClick(day, hour)}
-                                        />
-                                    ))}
-
-                                    {/* Render Events for this Day */}
-                                    {filteredSessions()
-                                        .filter(session => isSameDay(new Date(session.session_date), day))
-                                        .map(session => {
-                                            const startTime = new Date(session.session_date);
-                                            const startHour = startTime.getHours();
-                                            const startMin = startTime.getMinutes();
-                                            const endTime = new Date(startTime.getTime() + session.duration_minutes * 60000);
-                                            const endHour = endTime.getHours();
-                                            const endMin = endTime.getMinutes();
-
-                                            const gridStartHour = 6;
-                                            const top = ((startHour - gridStartHour) * 60 + startMin) * (80 / 60);
-                                            const durationMins = (endHour * 60 + endMin) - (startHour * 60 + startMin);
-                                            const height = durationMins * (80 / 60);
-
+                            {/* All-day エリア (アサインメント) */}
+                            {selectedClientId && days.some(day => assignments.some(a => a.assigned_date === format(day, 'yyyy-MM-dd') && a.plan?.plan_type !== 'session')) && (
+                                <div className="flex" style={{ borderBottom: '1px solid #E2E8F0', backgroundColor: '#FAFBFC' }}>
+                                    <div className="w-16 flex-shrink-0 flex items-center justify-center" style={{ borderRight: '1px solid #E2E8F0' }}>
+                                        <span className="text-[10px]" style={{ color: '#94A3B8' }}>終日</span>
+                                    </div>
+                                    <div className={`flex-1 grid ${viewMode === 'day' ? 'grid-cols-1' : 'grid-cols-7'}`}>
+                                        {days.map((day, i) => {
+                                            const dayStr = format(day, 'yyyy-MM-dd');
+                                            const dayAssignments = assignments.filter(a => a.assigned_date === dayStr && a.plan?.plan_type !== 'session');
                                             return (
-                                                <div key={session.id} style={{ top: `${top}px`, height: `${height}px`, position: 'absolute', width: '100%' }} className="px-0.5 z-10">
-                                                    <CalendarEvent event={session} onClick={handleSessionClick} viewMode={viewMode} />
+                                                <div key={i} className="px-1 py-1 last:border-r-0 min-h-[32px] space-y-0.5" style={{ borderRight: '1px solid #F1F5F9' }}>
+                                                    {dayAssignments.map(a => (
+                                                        <AssignmentMiniCard key={a.id} assignment={a} viewMode={viewMode} onDelete={handleDeleteAssignment} />
+                                                    ))}
                                                 </div>
                                             );
-                                        })
-                                    }
+                                        })}
+                                    </div>
                                 </div>
-                            ))}
+                            )}
+                        </div>
+
+                        {/* Grid */}
+                        <div className="flex min-h-[1360px]">
+                            {/* Time Column */}
+                            <div className="w-16 flex-shrink-0 text-xs font-medium sticky left-0 z-20 pb-[50px]" style={{ borderRight: '1px solid #E2E8F0', backgroundColor: '#fff', color: '#94A3B8' }}>
+                                {HOURS.map(hour => (
+                                    <div key={hour} className="h-20 relative" style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                        <span className="absolute top-1 right-2 bg-white px-1">
+                                            {hour}:00
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Days Columns */}
+                            <div className={`flex-1 grid ${viewMode === 'day' ? 'grid-cols-1' : 'grid-cols-7'} relative`}>
+                                {/* Grid Lines Background */}
+                                <div className={`absolute inset-0 grid ${viewMode === 'day' ? 'grid-cols-1' : 'grid-cols-7'} pointer-events-none`}>
+                                    {days.map((_, i) => (
+                                        <div key={i} className="h-full" style={{ borderRight: '1px solid #F1F5F9' }}></div>
+                                    ))}
+                                </div>
+
+                                {/* Horizontal Hour Lines Background */}
+                                <div className="absolute inset-0 flex flex-col pointer-events-none pb-[50px]">
+                                    {HOURS.map((_, i) => (
+                                        <div key={i} className="h-20 w-full" style={{ borderBottom: '1px solid #F1F5F9' }}></div>
+                                    ))}
+                                </div>
+
+                                {/* Interactive Slots & Events */}
+                                {days.map((day, dayIndex) => (
+                                    <div key={dayIndex} className="relative h-full">
+                                        {/* Droppable Time Slots */}
+                                        {HOURS.map((hour) => (
+                                            <TimeSlotCell
+                                                key={hour}
+                                                dateStr={format(day, 'yyyy-MM-dd')}
+                                                hour={hour}
+                                                onClick={() => handleSlotClick(day, hour)}
+                                            />
+                                        ))}
+
+                                        {/* Render Events for this Day */}
+                                        {filteredSessions()
+                                            .filter(session => isSameDay(new Date(session.session_date), day))
+                                            .map(session => {
+                                                const startTime = new Date(session.session_date);
+                                                const startHour = startTime.getHours();
+                                                const startMin = startTime.getMinutes();
+                                                const endTime = new Date(startTime.getTime() + session.duration_minutes * 60000);
+                                                const endHour = endTime.getHours();
+                                                const endMin = endTime.getMinutes();
+
+                                                const gridStartHour = 6;
+                                                const top = ((startHour - gridStartHour) * 60 + startMin) * (80 / 60);
+                                                const durationMins = (endHour * 60 + endMin) - (startHour * 60 + startMin);
+                                                const height = durationMins * (80 / 60);
+
+                                                return (
+                                                    <div key={session.id} style={{ top: `${top}px`, height: `${height}px`, position: 'absolute', width: '100%' }} className="px-0.5 z-10">
+                                                        <CalendarEvent event={session} onClick={handleSessionClick} viewMode={viewMode} />
+                                                    </div>
+                                                );
+                                            })
+                                        }
+                                    </div>
+                                ))}
+                            </div>
                         </div>
                     </div>
-                </div>
             </div>
         );
     };
@@ -829,7 +852,6 @@ export default function CalendarView() {
                     >
                         {isWorkoutPanelOpen && (
                             <TemplatePanel
-                                trainerId={trainerId}
                                 templates={templates}
                                 onRefetch={fetchTemplates}
                             />
@@ -843,7 +865,22 @@ export default function CalendarView() {
                     selectedDate={selectedDate}
                     session={selectedSession}
                     onSuccess={fetchSessions}
+                    onWriteNote={handleWriteNote}
                 />
+
+                {/* カルテ作成モーダル（カレンダーから離れずにその場で書く） */}
+                {noteSession && trainerId && (
+                    <CreateNoteModal
+                        open
+                        onOpenChange={(open) => { if (!open) closeNoteModal(); }}
+                        clientId={noteSession.client_id}
+                        trainerId={trainerId}
+                        sessions={noteSessionOptions}
+                        sessionsStatus={noteSessionOptionsStatus}
+                        initialSessionId={noteSession.id}
+                        onCreated={closeNoteModal}
+                    />
+                )}
 
                 {/* TicketSelectModal */}
                 {selectedClientId && pendingDrop && (
