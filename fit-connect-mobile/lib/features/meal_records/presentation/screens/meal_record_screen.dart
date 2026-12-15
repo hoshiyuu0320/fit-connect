@@ -21,8 +21,8 @@ import 'package:pocket_buddy/shared/widgets/fc/fc.dart';
 
 /// 記録タブの「食事」。正本は `record-screens.js` の `MealsTab`。
 ///
-/// 上から: 「食事を記録」（記録のシートを開く）→ 期間の切り替え（今日 / 今週 / 今月 / 全期間）→
-/// 今日の食事 → 今週の記録 → 月カード → 「記録一覧」→ 食事カード。
+/// 上から: 期間の切り替え（今日 / 今週 / 今月 / 全期間）→ 今日の食事 → 今週の記録 → 月カード →
+/// 「記録一覧」→ 食事カード。右下に「＋ 食事を記録」（記録のシートを開く。[RecordEntryFabLayout]）が浮かぶ。
 ///
 /// - 3 枚のカード（今日の食事・今週・月）は期間の選択に関わらず常に出す（正本の構成）。
 ///   選んだ期間で変わるのは「記録一覧」
@@ -82,7 +82,6 @@ class _MealRecordScreenState extends ConsumerState<MealRecordScreen> {
         ref.watch(mealRecordsProvider(period: PeriodFilter.today));
 
     final header = <Widget>[
-      RecordEntryButton(kind: RecordKind.meal, onPressed: _openCreateSheet),
       FcSegmentedControl<PeriodFilter>(
         items: [
           for (final period in _periods)
@@ -106,9 +105,13 @@ class _MealRecordScreenState extends ConsumerState<MealRecordScreen> {
       const FcSectionTitle('記録一覧'),
     ];
 
-    return _MealRecordList(
-      header: header,
-      body: _buildBody(recordsAsync),
+    return RecordEntryFabLayout(
+      kind: RecordKind.meal,
+      onPressed: _openCreateSheet,
+      child: _MealRecordList(
+        header: header,
+        body: _buildBody(recordsAsync),
+      ),
     );
   }
 
@@ -162,7 +165,8 @@ class _ListBody {
 }
 
 /// 1 ページぶんの本文。左右余白は画面幅に応じて 20 / 16、上 16、下はナビ（+余白）のぶん
-/// （`MediaQuery.padding.bottom` に加算済み）。カード・見出しの間は 16
+/// （`MediaQuery.padding.bottom` に加算済み）＋右下の「食事を記録」のぶん
+/// （[RecordEntryFabLayout.reservedHeight]）。カード・見出しの間は 16
 class _MealRecordList extends StatelessWidget {
   const _MealRecordList({required this.header, required this.body});
 
@@ -172,7 +176,8 @@ class _MealRecordList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final horizontal = AppSpacing.pageHorizontalOf(context);
-    final bottom = MediaQuery.paddingOf(context).bottom;
+    final bottom = MediaQuery.paddingOf(context).bottom +
+        RecordEntryFabLayout.reservedHeight;
 
     return ListView.separated(
       padding:
@@ -320,7 +325,6 @@ Widget _previewScreen({
   };
 
   final header = <Widget>[
-    RecordEntryButton(kind: RecordKind.meal, onPressed: () {}),
     FcSegmentedControl<PeriodFilter>(
       items: const [
         FcSegmentedItem(value: PeriodFilter.today, label: '今日'),
@@ -360,7 +364,11 @@ Widget _previewScreen({
   return _previewApp(
     brightness,
     textScale,
-    _MealRecordList(header: header, body: body),
+    RecordEntryFabLayout(
+      kind: RecordKind.meal,
+      onPressed: () {},
+      child: _MealRecordList(header: header, body: body),
+    ),
   );
 }
 
