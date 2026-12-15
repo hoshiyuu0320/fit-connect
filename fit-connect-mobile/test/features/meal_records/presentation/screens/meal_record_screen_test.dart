@@ -250,7 +250,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        // 上の「食事を記録」も出ている
+        // 右下の「食事を記録」も出ている
         expect(find.byType(RecordEntryButton), findsOneWidget);
 
         await tester.tap(action);
@@ -275,7 +275,7 @@ void main() {
     });
 
     group('「食事を記録」（入口）', () {
-      testWidgets('期間の切り替えの上に、横幅いっぱいの「食事を記録」。押すと作成のシートが開く', (tester) async {
+      testWidgets('右下に浮かぶピルの「＋ 食事を記録」（一覧の外）。押すと作成のシートが開く', (tester) async {
         await pumpMealScreen(
           tester,
           const MealRecordScreen(),
@@ -294,11 +294,16 @@ void main() {
           find.descendant(of: entry, matching: find.byIcon(LucideIcons.plus)),
           findsOneWidget,
         );
+        // 一覧の中ではなく、上に重ねる（スクロールしても流れない）
+        expect(
+          find.descendant(of: find.byType(ListView), matching: entry),
+          findsNothing,
+        );
+        // 右は画面の余白 20、下はナビが無いので 16（画面 390 × 2600）
         final rect = tester.getRect(entry);
-        expect(rect.bottom, lessThan(tester.getRect(find.text('今週')).top));
-        expect(rect.left, 20);
-        expect(rect.width, 350);
-        expect(rect.height, greaterThanOrEqualTo(44));
+        expect(rect.right, 390 - 20);
+        expect(rect.bottom, 2600 - 16);
+        expect(rect.height, 52);
 
         await tester.tap(entry);
         await tester.pumpAndSettle();

@@ -394,7 +394,7 @@ void main() {
         expect(find.text('メッセージから記録する'), findsNothing);
         expect(find.byIcon(LucideIcons.messageCircle), findsNothing);
         expect(find.textContaining('#体重'), findsNothing);
-        // 上の「体重を記録」も出ている
+        // 右下の「体重を記録」も出ている
         expect(find.byType(RecordEntryButton), findsOneWidget);
 
         final action = find.descendant(
@@ -716,7 +716,8 @@ void main() {
   });
 
   group('「体重を記録」（入口）', () {
-    testWidgets('期間の切り替えの上に、横幅いっぱいの「体重を記録」。押すと作成のシートが開く', (tester) async {
+    testWidgets('右下に浮かぶピルの「＋ 体重を記録」（ナビの上・一覧の外）。押すと作成のシートが開く',
+        (tester) async {
       await pumpRecordsPage(
         tester,
         const WeightRecordScreen(),
@@ -737,11 +738,16 @@ void main() {
         find.descendant(of: entry, matching: find.byIcon(LucideIcons.plus)),
         findsOneWidget,
       );
+      // 一覧の中ではなく、上に重ねる（スクロールしても流れない）
+      expect(
+        find.descendant(of: find.byType(ListView), matching: entry),
+        findsNothing,
+      );
+      // 右は画面の余白 20。下はナビのカプセルの上端（下から 121 − 28 − 14 = 79）の 16 上
       final rect = tester.getRect(entry);
-      expect(rect.bottom, lessThan(tester.getRect(find.text('今週')).top));
-      expect(rect.left, 20);
-      expect(rect.width, 350);
-      expect(rect.height, greaterThanOrEqualTo(44));
+      expect(rect.right, 390 - 20);
+      expect(rect.bottom, 844 - 79 - 16);
+      expect(rect.height, 52);
 
       await tester.tap(entry);
       await tester.pumpAndSettle();
@@ -946,10 +952,12 @@ void main() {
         );
         expect(tester.takeException(), isNull);
 
-        // 幅 360 未満は左右 16
+        // 幅 360 未満は右 16。文言は 1 行のまま画面に収まり、ナビには重ならない
         final entry = tester.getRect(find.byType(RecordEntryButton));
-        expect(entry.left, 16);
-        expect(entry.width, 320 - 32);
+        expect(entry.right, 320 - 16);
+        expect(entry.left, greaterThanOrEqualTo(16));
+        expect(entry.height, 52);
+        expect(entry.bottom, lessThanOrEqualTo(640 - 79 - 16));
 
         await tester.dragUntilVisible(
           find.text(rowTitle(1, '7:30')),

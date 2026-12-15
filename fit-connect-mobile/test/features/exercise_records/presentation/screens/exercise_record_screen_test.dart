@@ -101,7 +101,8 @@ void main() {
       tester.widget<TextField>(field).controller!.text;
 
   group('ExerciseRecordScreen', () {
-    testWidgets('上から 「運動を記録」→ 期間（今週/今月/全期間）→ 種類 → 今週の記録 → 合計 → 記録一覧 → カード',
+    testWidgets(
+        '上から 期間（今週/今月/全期間）→ 種類 → 今週の記録 → 合計 → 記録一覧 → カード（「運動を記録」は右下に浮かぶ）',
         (tester) async {
       await pumpDefault(tester);
 
@@ -118,7 +119,8 @@ void main() {
       expect(find.text('記録一覧'), findsOneWidget);
 
       double top(Finder finder) => tester.getTopLeft(finder.first).dy;
-      expect(top(find.byType(RecordEntryButton)), lessThan(top(segmented)));
+      // 「運動を記録」は一覧の先頭ではなく、右下に浮かぶ
+      expect(top(segmented), lessThan(top(find.byType(RecordEntryButton))));
       expect(top(segmented), lessThan(top(chips)));
       expect(top(chips), lessThan(top(find.byType(ExerciseWeekCalendar))));
       expect(top(find.byType(ExerciseWeekCalendar)),
@@ -357,7 +359,7 @@ void main() {
         expect(find.text('メッセージから記録する'), findsNothing);
         expect(find.byIcon(LucideIcons.messageCircle), findsNothing);
         expect(find.textContaining('#運動'), findsNothing);
-        // 上の「運動を記録」も出ている
+        // 右下の「運動を記録」も出ている
         expect(find.byType(RecordEntryButton), findsOneWidget);
 
         final empty = find.byType(FcStateMessage);
@@ -623,7 +625,7 @@ void main() {
   });
 
   group('「運動を記録」（入口）', () {
-    testWidgets('期間の切り替えの上に、横幅いっぱいの「運動を記録」。押すと作成のシートが開く', (tester) async {
+    testWidgets('右下に浮かぶピルの「＋ 運動を記録」（一覧の外）。押すと作成のシートが開く', (tester) async {
       await pumpDefault(
         tester,
         overrides: sheetOverrides(FakeRecordWriteService()),
@@ -643,11 +645,16 @@ void main() {
         find.descendant(of: entry, matching: find.byIcon(LucideIcons.plus)),
         findsOneWidget,
       );
+      // 一覧の中ではなく、上に重ねる（スクロールしても流れない）
+      expect(
+        find.descendant(of: find.byType(ListView), matching: entry),
+        findsNothing,
+      );
+      // 右は画面の余白 20、下はナビが無いので 16（画面 390 × 2600）
       final rect = tester.getRect(entry);
-      expect(rect.bottom, lessThan(tester.getRect(segmented).top));
-      expect(rect.left, 20);
-      expect(rect.width, 350);
-      expect(rect.height, greaterThanOrEqualTo(44));
+      expect(rect.right, 390 - 20);
+      expect(rect.bottom, 2600 - 16);
+      expect(rect.height, 52);
 
       await tester.tap(entry);
       await tester.pumpAndSettle();
@@ -937,10 +944,11 @@ void main() {
         );
         expect(tester.takeException(), isNull);
 
-        // 幅 360 未満は左右 16
+        // 幅 360 未満は右 16。文言は 1 行のまま画面に収まる
         final entry = tester.getRect(find.byType(RecordEntryButton));
-        expect(entry.left, 16);
-        expect(entry.width, 320 - 32);
+        expect(entry.right, 320 - 16);
+        expect(entry.left, greaterThanOrEqualTo(16));
+        expect(entry.height, 52);
 
         await tester.scrollUntilVisible(
           find.text('スクワット 3セット'),

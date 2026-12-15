@@ -22,7 +22,7 @@ import 'package:pocket_buddy/shared/widgets/fc/fc_previews.dart';
 
 /// 記録画面「体重」タブ本体。
 ///
-/// 上に「体重を記録」（記録のシートを開く）、その下に期間の切り替え。
+/// 上に期間の切り替え。右下に「＋ 体重を記録」（記録のシートを開く。[RecordEntryFabLayout]）が浮かぶ。
 /// 現在 / 目標 / 目標まで、開始時・前回からの差、期間の平均・最高・最低・変動幅、推移のグラフ、
 /// 最近の記録を並べる。**達成率（％）や進捗バーは出さない**（「目標まで X kg」に置き換え）。
 /// 増減の符号で色分けしない。
@@ -80,9 +80,10 @@ class _WeightRecordScreenState extends ConsumerState<WeightRecordScreen> {
   }
 }
 
-/// 「体重を記録」＋ 期間セグメント ＋ 本文を縦に並べるスクロール領域。
+/// 期間セグメント ＋ 本文を縦に並べるスクロール領域と、右下に浮かぶ「体重を記録」。
 ///
-/// 左右の余白は自分で持つ。下はナビぶん（`MediaQuery.padding.bottom`）を空ける。
+/// 左右の余白は自分で持つ。下はナビぶん（`MediaQuery.padding.bottom`）＋「体重を記録」のぶん
+/// （[RecordEntryFabLayout.reservedHeight]）を空ける。
 class _WeightScrollView extends StatelessWidget {
   const _WeightScrollView({
     required this.period,
@@ -105,32 +106,35 @@ class _WeightScrollView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final horizontal = AppSpacing.pageHorizontalOf(context);
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        horizontal,
-        0,
-        horizontal,
-        MediaQuery.paddingOf(context).bottom,
-      ),
-      children: [
-        RecordEntryButton(kind: RecordKind.weight, onPressed: onAddRecord),
-        const SizedBox(height: AppSpacing.cardGap),
-        Semantics(
-          container: true,
-          explicitChildNodes: true,
-          label: '期間',
-          child: FcSegmentedControl<PeriodFilter>(
-            items: [
-              for (final p in periods)
-                FcSegmentedItem<PeriodFilter>(value: p, label: p.label),
-            ],
-            selected: period,
-            onChanged: onPeriodChanged,
-          ),
+    return RecordEntryFabLayout(
+      kind: RecordKind.weight,
+      onPressed: onAddRecord,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          horizontal,
+          0,
+          horizontal,
+          MediaQuery.paddingOf(context).bottom +
+              RecordEntryFabLayout.reservedHeight,
         ),
-        const SizedBox(height: AppSpacing.cardGap),
-        child,
-      ],
+        children: [
+          Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: '期間',
+            child: FcSegmentedControl<PeriodFilter>(
+              items: [
+                for (final p in periods)
+                  FcSegmentedItem<PeriodFilter>(value: p, label: p.label),
+              ],
+              selected: period,
+              onChanged: onPeriodChanged,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.cardGap),
+          child,
+        ],
+      ),
     );
   }
 }

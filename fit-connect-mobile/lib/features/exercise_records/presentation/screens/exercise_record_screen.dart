@@ -290,10 +290,6 @@ class _ExerciseRecordScreenState extends ConsumerState<ExerciseRecordScreen> {
             : activities.where((a) => a.kind == kind).toList());
 
     final header = <Widget>[
-      RecordEntryButton(
-        kind: RecordKind.exercise,
-        onPressed: _openCreateSheet,
-      ),
       FcSegmentedControl<PeriodFilter>(
         items: [
           for (final period in _periods)
@@ -339,12 +335,16 @@ class _ExerciseRecordScreenState extends ConsumerState<ExerciseRecordScreen> {
       if (!failed) const FcSectionTitle('記録一覧'),
     ];
 
-    return _ExerciseRecordList(
-      header: header,
-      body: _buildBody(
-        failed: failed,
-        shown: shown,
-        hasAny: activities?.isNotEmpty ?? false,
+    return RecordEntryFabLayout(
+      kind: RecordKind.exercise,
+      onPressed: _openCreateSheet,
+      child: _ExerciseRecordList(
+        header: header,
+        body: _buildBody(
+          failed: failed,
+          shown: shown,
+          hasAny: activities?.isNotEmpty ?? false,
+        ),
       ),
     );
   }
@@ -440,7 +440,9 @@ class _ExerciseRecordList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final horizontal = AppSpacing.pageHorizontalOf(context);
-    final bottom = MediaQuery.paddingOf(context).bottom;
+    // 下はナビのぶん（`MediaQuery.padding.bottom`）＋右下の「運動を記録」のぶん
+    final bottom = MediaQuery.paddingOf(context).bottom +
+        RecordEntryFabLayout.reservedHeight;
 
     return ListView.separated(
       padding:
@@ -586,7 +588,6 @@ Widget _previewScreen({
       DateTime(weekStart.year, weekStart.month, weekStart.day + i);
 
   final header = <Widget>[
-    RecordEntryButton(kind: RecordKind.exercise, onPressed: () {}),
     FcSegmentedControl<PeriodFilter>(
       items: const [
         FcSegmentedItem(value: PeriodFilter.week, label: '今週'),
@@ -701,7 +702,11 @@ Widget _previewScreen({
   return _previewApp(
     brightness,
     textScale,
-    _ExerciseRecordList(header: header, body: body),
+    RecordEntryFabLayout(
+      kind: RecordKind.exercise,
+      onPressed: () {},
+      child: _ExerciseRecordList(header: header, body: body),
+    ),
   );
 }
 
