@@ -1140,3 +1140,10 @@
 
 ### ヘッドレス Chrome の `--virtual-time-budget` では supabase-js の認証の待ちが進まないことがある
 - `getSession` を待つページが「確認しています...」のまま止まった。実時間で動かす（CDP で開いて数秒待つ）と正しく進んだ。仮想時間で止まったら、まず実時間で確かめる
+
+## 推定失敗のトーストが消えない（#168、2026-12-15）で得た知見
+
+### action 付きの SnackBar は既定で消えない（Flutter 3.41）
+- `SnackBar` は `persist = persist ?? action != null`。`SnackBarAction` を付けると `duration` が過ぎても閉じず、action か閉じるボタンを押すまで残る
+- 時間で消したい action 付きの SnackBar は `persist: false` と `duration` を明示する。続けて出しうるものは `hideCurrentSnackBar()` してから出し、古いものを溜めない
+- action のない SnackBar（`showRecordToast` 等）はこの影響を受けない

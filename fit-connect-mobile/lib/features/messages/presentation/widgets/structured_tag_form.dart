@@ -33,6 +33,11 @@ import 'package:lucide_icons/lucide_icons.dart';
 /// 「入力欄に入れる」ボタンの文言（3 つのフォーム共通）
 const String _insertLabel = '入力欄に入れる';
 
+/// 推定・アップロード失敗の SnackBar の表示時間。
+/// SnackBar は action があると既定で persist（時間で消えない）になるため、
+/// `persist: false` と合わせて明示し、「推定なしで送信」を押せる程度に少し長めにする。
+const Duration _estimationErrorSnackBarDuration = Duration(seconds: 4);
+
 class StructuredTagForm extends StatelessWidget {
   final String formType; // 'weight', 'meal', 'exercise'
   final Function(String composedText) onCompose;
@@ -424,15 +429,20 @@ class _MealTagFormState extends ConsumerState<MealTagForm> {
       // 全画像 upload に失敗した場合
       if (widget.selectedImages.isNotEmpty && imagePaths.isEmpty) {
         setState(() => _phase = _MealFormPhase.input);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('画像のアップロードに失敗しました'),
-            action: SnackBarAction(
-              label: '推定なしで送信',
-              onPressed: () => widget.onCompose(_composedText),
+        // 連続して失敗したときに古い SnackBar が後ろに溜まらないよう、先に閉じる
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: const Text('画像のアップロードに失敗しました'),
+              persist: false,
+              duration: _estimationErrorSnackBarDuration,
+              action: SnackBarAction(
+                label: '推定なしで送信',
+                onPressed: () => widget.onCompose(_composedText),
+              ),
             ),
-          ),
-        );
+          );
         return;
       }
 
@@ -466,15 +476,20 @@ class _MealTagFormState extends ConsumerState<MealTagForm> {
       setState(() {
         _phase = _MealFormPhase.input;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(msg),
-          action: SnackBarAction(
-            label: '推定なしで送信',
-            onPressed: () => widget.onCompose(_composedText),
+      // 連続して失敗したときに古い SnackBar が後ろに溜まらないよう、先に閉じる
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(msg),
+            persist: false,
+            duration: _estimationErrorSnackBarDuration,
+            action: SnackBarAction(
+              label: '推定なしで送信',
+              onPressed: () => widget.onCompose(_composedText),
+            ),
           ),
-        ),
-      );
+        );
     }
   }
 
