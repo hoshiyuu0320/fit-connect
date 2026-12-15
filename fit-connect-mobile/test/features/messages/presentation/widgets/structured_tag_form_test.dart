@@ -236,6 +236,40 @@ void main() {
       expect(find.text('入力欄に入れる'), findsOneWidget);
     });
 
+    // #168: action 付きの SnackBar は既定で persist（時間で消えない）になるため、
+    // 推定失敗の SnackBar が表示時間の経過後に消えることを確かめる。
+    // このテストでは Supabase を初期化しないので、MealEstimationApi.estimate は
+    // 通信の失敗（MealEstimationErrorCode.network）として失敗する
+    testWidgets('推定に失敗した SnackBar は表示時間が過ぎると消える（#168）', (tester) async {
+      await _pump(
+        tester,
+        MealTagForm(
+          onCompose: (_) {},
+          onClose: () {},
+          debugInitialContent: '鶏むね肉',
+          onSendWithEstimation: (_, __, ___) async {},
+        ),
+        aiEnabled: true,
+      );
+
+      await tester.tap(find.text('推定する'));
+      await tester.pump(); // 推定の失敗 → SnackBar を出す
+      await tester.pump(const Duration(milliseconds: 300)); // 表示アニメーション
+
+      expect(find.text('通信エラーが発生しました'), findsOneWidget);
+      expect(find.text('推定なしで送信'), findsOneWidget);
+
+      // 表示時間（4 秒）が過ぎる前はまだ出ている
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('通信エラーが発生しました'), findsOneWidget);
+
+      // 表示時間 + 閉じるアニメーションの経過後は消えている
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('通信エラーが発生しました'), findsNothing);
+      expect(find.text('推定なしで送信'), findsNothing);
+    });
+
     testWidgets('スクショ取込モードは「スクショを解析」（写真が無いと押せない）', (tester) async {
       await _pump(
         tester,
