@@ -8,7 +8,7 @@
 import { isUuid } from '@/lib/alerts/validation'
 
 /** 相対パスを解析するときの基準。解析した結果の origin がこれと違う（絶対 URL・//host）なら受けない */
-const RELATIVE_BASE = 'https://fit-connect.invalid'
+const RELATIVE_BASE = 'https://pocket-buddy.invalid'
 
 const MESSAGE_PATHNAME = '/message'
 

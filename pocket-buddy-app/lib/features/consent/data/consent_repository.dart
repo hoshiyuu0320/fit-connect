@@ -13,7 +13,7 @@ ConsentRepository consentRepository(ConsentRepositoryRef ref) {
 /// 同意記録（user_consents）の取得・保存を行うRepository
 class ConsentRepository {
   /// 現行の規約・ポリシーのバージョン。
-  /// Web側 fit-connect/src/lib/supabase/saveUserConsents.ts の CONSENT_VERSION と
+  /// Web側 pocket-buddy-studio/src/lib/supabase/saveUserConsents.ts の CONSENT_VERSION と
   /// 必ず一致させること（規約改定時は両方を更新する）。
   static const consentVersion = '2026-09-22';
 

@@ -8,7 +8,7 @@ import 'package:pocket_buddy/features/consent/legal_links.dart';
 // 14 以上は activity-alias）を開く。どちらも PermissionsRationaleActivity に向き、
 // アプリ内のリンクと同じプライバシーポリシーを開くことを、マニフェストと
 // Kotlin のソースから確かめる。
-// flutter test はパッケージのルート（fit-connect-mobile/）で動くので、相対パスで読む
+// flutter test はパッケージのルート（pocket-buddy-app/）で動くので、相対パスで読む
 
 const _activityPath = 'android/app/src/main/kotlin/com/fitconnect/'
     'fit_connect_mobile/PermissionsRationaleActivity.kt';

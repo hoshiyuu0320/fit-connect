@@ -1,7 +1,7 @@
 /// ワークアウトの完了報告としてトレーナーへ送るメッセージ（本文とタグ）。
 ///
 /// **この書式は Web 側との取り決めなので、変えてはいけない。**
-/// Web の `fit-connect/src/components/message/recordCardParser.ts` が、
+/// Web の `pocket-buddy-studio/src/components/message/recordCardParser.ts` が、
 /// 本文の `^本日のワークアウトプラン「([^」]+)」を達成しました！` と
 /// `🔥\s*消費カロリー:\s*(\d+)\s*kcal` を解析して記録カードにする。
 /// タグ `#運動:完了` は記録の判定（`messages.tags`）に使われる。

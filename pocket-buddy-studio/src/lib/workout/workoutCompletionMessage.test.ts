@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { isWorkoutCompletionMessage } from '@/lib/workout/workoutCompletionMessage'
 
-// Mobile のテスト（fit-connect-mobile/test/features/workout/presentation/workout_completion_message_test.dart）の
+// Mobile のテスト（pocket-buddy-app/test/features/workout/presentation/workout_completion_message_test.dart）の
 // isWorkoutCompletionMessage のグループを、ケースを落とさずに移したもの
 
 /** アプリが完了報告に付けるタグ（Mobile の buildWorkoutCompletionTags） */

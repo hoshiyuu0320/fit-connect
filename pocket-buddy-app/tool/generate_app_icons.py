@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Resize the opaque master PNG into the existing iOS and Android app icons.
 
-Run on macOS from fit-connect-mobile: python3 tool/generate_app_icons.py
+Run on macOS from pocket-buddy-app: python3 tool/generate_app_icons.py
 Requires only Python 3 and the macOS sips utility.
 """
 

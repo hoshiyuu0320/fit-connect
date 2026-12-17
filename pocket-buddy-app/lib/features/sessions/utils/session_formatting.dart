@@ -70,7 +70,7 @@ String formatSessionDateDisplay(
 
 /// セッション種別の表示ラベル。
 /// Web側は value と label が同一の日本語だが 'other' だけ英語なので変換する
-/// （fit-connect/src/types/session.ts の SESSION_TYPE_OPTIONS）
+/// （pocket-buddy-studio/src/types/session.ts の SESSION_TYPE_OPTIONS）
 String? sessionTypeLabel(String? sessionType) {
   if (sessionType == null || sessionType.isEmpty) return null;
   return sessionType == 'other' ? 'その他' : sessionType;

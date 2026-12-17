@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_buddy/features/messages/utils/message_tag_parser.dart';
 import 'package:pocket_buddy/features/workout/presentation/workout_completion_message.dart';
 
-/// Web 側（`fit-connect/src/components/message/recordCardParser.ts`）が使う正規表現と同じもの
+/// Web 側（`pocket-buddy-studio/src/components/message/recordCardParser.ts`）が使う正規表現と同じもの
 final _webAchievement = RegExp(r'^本日のワークアウトプラン「([^」]+)」を達成しました！');
 final _webCalories = RegExp(r'🔥\s*消費カロリー:\s*(\d+)\s*kcal');
 

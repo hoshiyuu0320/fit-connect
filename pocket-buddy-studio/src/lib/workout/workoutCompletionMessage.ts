@@ -6,7 +6,7 @@
  * 顧客詳細の運動タブは割り当て（プランの完了）と運動の記録の両方を並べるので、同じ1回を二重に数えないよう、
  * 記録の元のメッセージが完了報告かをここで見分ける（運動タブでの使い方は `exerciseTabRecords.ts`）。
  *
- * **Mobile の同名の関数（`fit-connect-mobile/lib/features/workout/presentation/workout_completion_message.dart` の
+ * **Mobile の同名の関数（`pocket-buddy-app/lib/features/workout/presentation/workout_completion_message.dart` の
  * `isWorkoutCompletionMessage`）と同じ決まり。片方を変えるならもう片方も変えること。**
  *
  * アプリが送る完了報告（Mobile の `buildWorkoutCompletionMessage`）は、タグが `['#運動:完了']` で、本文は次の形:

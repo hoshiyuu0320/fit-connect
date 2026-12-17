@@ -1,5 +1,5 @@
 // ================================================
-// FIT-CONNECT 顧客管理機能 TypeScript型定義
+// Pocket Buddy 顧客管理機能 TypeScript型定義
 // ================================================
 // 【Storage 値のセマンティクス（フェーズ8.2）】
 // 画像/ファイル系カラム（profile_image_url / image_urls / images / file_urls）は

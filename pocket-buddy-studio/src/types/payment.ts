@@ -1,5 +1,5 @@
 // ================================================
-// FIT-CONNECT 支払記録 TypeScript型定義
+// Pocket Buddy 支払記録 TypeScript型定義
 // ================================================
 
 export type PaymentMethod = 'cash' | 'bank_transfer' | 'card_external' | 'stripe'

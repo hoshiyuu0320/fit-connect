@@ -1,4 +1,4 @@
-// FIT-CONNECT Mobile Widget Tests
+// Pocket Buddy App Widget Tests
 
 import 'package:flutter_test/flutter_test.dart';
 
