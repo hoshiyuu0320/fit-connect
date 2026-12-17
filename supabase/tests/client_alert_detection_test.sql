@@ -2,7 +2,7 @@
 -- 異常検知（evaluate_client_alerts / run_client_alert_detection）と cron 登録のテスト
 -- （フェーズ9.1 / 20260914000200_client_alert_detection.sql。snapshot は 20260914000100）
 --
--- 実行方法（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 実行方法（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 -f - < supabase/tests/client_alert_detection_test.sql
 --

@@ -5,7 +5,7 @@
 -- 応答の分類 cron_http_result_problem、確認の本体 run_cron_health_check、両表の権限を検証する自己完結テスト。
 -- cron の command（5本の登録内容・記録の有無）は cron_jobs_test.sql が確かめる。
 --
--- 実行方法（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 実行方法（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 -f - < supabase/tests/cron_health_check_test.sql
 --

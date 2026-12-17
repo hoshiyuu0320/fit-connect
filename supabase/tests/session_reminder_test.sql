@@ -8,7 +8,7 @@
 -- 'send-session-reminders' の登録内容を検証する自己完結テスト
 -- （sessions_rls_test.sql / notification_prefs_logs_rls_test.sql のパターン踏襲）。
 --
--- 実行方法（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 実行方法（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 -f - < supabase/tests/session_reminder_test.sql
 --

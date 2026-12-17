@@ -7,7 +7,7 @@
 -- 'notify-trainer-alerts' の登録内容（schedule・body の対象日・dry_run・timeout）を検証する自己完結テスト。
 -- url / headers（Vault の apikey 方式）と EXPLAIN での解析は cron_jobs_test.sql が5ジョブまとめて確かめる。
 --
--- 実行方法（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 実行方法（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 -f - < supabase/tests/client_alert_push_test.sql
 --

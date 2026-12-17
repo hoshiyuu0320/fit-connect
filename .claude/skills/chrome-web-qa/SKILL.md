@@ -2,7 +2,7 @@
 name: chrome-web-qa
 description: |
   Web QA - コード変更後のWebアプリ動作確認スキル。
-  fit-connect（Next.js Trainer Web App）の実装タスク完了後に、
+  pocket-buddy-studio（Next.js Trainer Web App）の実装タスク完了後に、
   Claude デスクトップアプリの内蔵ブラウザ（mcp__Claude_Browser__*）で devサーバーを起動・表示し、
   開発用「テストログイン」ボタンでログインして、ブラウザ上で画面操作・動作検証を行う。
   ユーザーの Chrome やそのログイン状態には触れない（Chrome での確認を明示的に頼まれた時のみ Claude in Chrome を使う）。
@@ -13,7 +13,7 @@ description: |
   - 「動作確認して」「テストして」「ブラウザで確認」と言われた時
   - 実装タスクの完了報告前の最終チェック
   - 「devサーバーで確認」「画面確認して」と言われた時
-  - fit-connect（Web側）に関する動作検証全般
+  - pocket-buddy-studio（Web側）に関する動作検証全般
 
   重要: サブエージェントによるコード変更完了後は、ユーザーから「確認不要」「スキップして」と
   指示されない限り、自動的にこのスキルを実行すること。
@@ -38,12 +38,12 @@ description: |
 
 ## 前提・共通ルール
 
-- 作業ディレクトリ: リポジトリルート。Webアプリはリポジトリルート直下の `fit-connect/`
-- devサーバーはリポジトリルートの `.claude/launch.json` の構成 **`web`**（`npm --prefix fit-connect run dev`、ポート 3000）で起動する
+- 作業ディレクトリ: リポジトリルート。Webアプリはリポジトリルート直下の `pocket-buddy-studio/`
+- devサーバーはリポジトリルートの `.claude/launch.json` の構成 **`web`**（`npm --prefix pocket-buddy-studio run dev`、ポート 3000）で起動する
 - 既定のブラウザは **内蔵ブラウザ**（Claude デスクトップアプリのブラウザペイン）。ユーザーの Chrome とは分離されており、Chrome のログイン状態・Cookie には触れない
 - 内蔵ブラウザのツール（`mcp__Claude_Browser__*`）は最初からロード済み。**ToolSearch は不要**
 - 内蔵ブラウザは **セッション（ログイン状態）を実行間で保持する**。毎回ログインする前に、まずログイン状態を確認する
-- `.env*` ファイルは **読まない**（`fit-connect/.env.local` も含む）
+- `.env*` ファイルは **読まない**（`pocket-buddy-studio/.env.local` も含む）
 - パスワード等の認証情報は **絶対に自分で入力しない**。ログインは「テストログイン」ボタンのクリックのみで行う
 
 ## Step 1: テスト計画の作成
@@ -138,7 +138,7 @@ mcp__Claude_Browser__preview_stop:
 
 ### B) テストログイン（ログイン必須の画面の場合）
 
-`/login` の開発用「**テストログイン**」ボタンを使う（`fit-connect/src/components/auth/DevLoginButton.tsx`）。
+`/login` の開発用「**テストログイン**」ボタンを使う（`pocket-buddy-studio/src/components/auth/DevLoginButton.tsx`）。
 
 1. `navigate` で `http://localhost:3000/login` を開く
 2. `find` で「テストログイン」を検索し、ref を取得
@@ -173,14 +173,14 @@ mcp__Claude_Browser__browser_batch:
 
 ### 「テストログイン」ボタンが表示されない場合
 
-このボタンは `next dev`（development）かつ `fit-connect/.env.local` に
+このボタンは `next dev`（development）かつ `pocket-buddy-studio/.env.local` に
 `NEXT_PUBLIC_DEV_LOGIN_EMAIL` と `NEXT_PUBLIC_DEV_LOGIN_PASSWORD` の両方が設定されている時のみ表示される。
 `.env.local` は読まずに、ユーザーへ設定を依頼する:
 
 ```
 ユーザーへのメッセージ:
 「ログイン画面に開発用『テストログイン』ボタンが表示されていません。
-fit-connect/.env.local に、テスト用トレーナーアカウントの
+pocket-buddy-studio/.env.local に、テスト用トレーナーアカウントの
 NEXT_PUBLIC_DEV_LOGIN_EMAIL と NEXT_PUBLIC_DEV_LOGIN_PASSWORD を設定してください。
 設定後は devサーバーの再起動が必要です。完了したら教えてください。」
 ```
@@ -217,7 +217,7 @@ NEXT_PUBLIC_DEV_LOGIN_EMAIL と NEXT_PUBLIC_DEV_LOGIN_PASSWORD を設定して�
 
 ### サイドバーナビゲーション
 
-アプリの左サイドバーには以下のメニューがある（`fit-connect/src/app/(user_console)/layout.tsx`）:
+アプリの左サイドバーには以下のメニューがある（`pocket-buddy-studio/src/app/(user_console)/layout.tsx`）:
 
 | メニュー | パス |
 |----------|------|
@@ -304,7 +304,7 @@ mcp__Claude_Browser__preview_logs:
 Agent:
   subagent_type: Explore
   prompt: |
-    fit-connect Webアプリで以下の不具合が発生しています。原因を調査してください。
+    pocket-buddy-studio Webアプリで以下の不具合が発生しています。原因を調査してください。
 
     ## 不具合内容
     [不具合の詳細]
@@ -326,7 +326,7 @@ Agent:
     - 変更されたファイル: [git diff で確認した変更ファイル一覧]
     - 関連しそうなComponent/Store: [推測される関連コード]
 
-    プロジェクトルート: fit-connect/（リポジトリルート相対）
+    プロジェクトルート: pocket-buddy-studio/（リポジトリルート相対）
     共有Supabase設定: supabase/（リポジトリルート相対）
     .env* ファイルは読まないこと。
 ```
@@ -384,7 +384,7 @@ Explore エージェントの調査結果を受けて:
 2. 依存関係が無い場合はインストール（リポジトリルートから）:
 
 ```bash
-ls fit-connect/node_modules/.package-lock.json || npm --prefix fit-connect install
+ls pocket-buddy-studio/node_modules/.package-lock.json || npm --prefix pocket-buddy-studio install
 ```
 
 3. ポート3000が別プロセスに使われていないか確認:

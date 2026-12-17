@@ -8,7 +8,7 @@
 -- 'notify-trainer-alerts' / 'check-cron-health' について、schedule と command（pg_net の net.http_post
 -- 呼び出し）を検証する自己完結テスト（session_reminder_test.sql のケース(f) の書式を踏襲し、5 ジョブへ広げたもの）。
 --
--- 実行方法（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 実行方法（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 -f - < supabase/tests/cron_jobs_test.sql
 --

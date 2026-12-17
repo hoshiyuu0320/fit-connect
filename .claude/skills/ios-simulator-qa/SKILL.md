@@ -2,7 +2,7 @@
 name: ios-simulator-qa
 description: |
   iOS Simulator QA - コード変更後のiOSアプリ動作確認スキル。
-  fit-connect-mobileの実装タスク完了後に、`dev_login.json` 付きビルド（テストログイン有効）を
+  pocket-buddy-appの実装タスク完了後に、`dev_login.json` 付きビルド（テストログイン有効）を
   fvm 経由でiOSシミュレータに起動し、専用ツール `mcp__Claude_Code_iOS_Simulator__control`
   （attach / screenshot / tap / swipe / text 等）で画面操作・動作検証を行う。
   computer use は使わない（最終手段のみ）。
@@ -39,7 +39,7 @@ description: |
 
 ## 前提・共通ルール
 
-- 作業ディレクトリ: リポジトリルート直下の `fit-connect-mobile/`（以降のコマンドはここで実行）
+- 作業ディレクトリ: リポジトリルート直下の `pocket-buddy-app/`（以降のコマンドはここで実行）
 - Flutter は **fvm 経由** で実行する（`flutter ...` ではなく `fvm flutter ...`）
 - 動作確認は **必ず `--dart-define-from-file=dev_login.json` 付きビルド** で行う
   - これでログイン画面に「テストログイン（開発用）」ボタンが表示される
@@ -114,7 +114,7 @@ xcrun simctl boot CFF5D783-5EF1-45A1-ABDA-ECA48644267B
 pubspec の変更や `*.g.dart` / `*.freezed.dart` の再生成が必要な変更をした場合:
 
 ```bash
-cd fit-connect-mobile
+cd pocket-buddy-app
 fvm flutter pub get
 fvm dart run build_runner build --delete-conflicting-outputs
 ```
@@ -122,7 +122,7 @@ fvm dart run build_runner build --delete-conflicting-outputs
 ### 2-4. ビルド & 起動（標準コマンド）
 
 ```bash
-cd fit-connect-mobile
+cd pocket-buddy-app
 test -f dev_login.json && echo "dev_login.json OK"
 fvm flutter run -d CFF5D783-5EF1-45A1-ABDA-ECA48644267B --dart-define-from-file=dev_login.json
 ```
@@ -137,7 +137,7 @@ fvm flutter run -d CFF5D783-5EF1-45A1-ABDA-ECA48644267B --dart-define-from-file=
 xcodebuild で直接ビルドしてから `launch` でインストール・起動する:
 
 ```bash
-cd fit-connect-mobile
+cd pocket-buddy-app
 
 # DART_DEFINES（dev_login.json）を Generated.xcconfig へ書き出しておく
 fvm flutter build ios --simulator --debug --config-only --dart-define-from-file=dev_login.json
@@ -150,13 +150,13 @@ xcodebuild -workspace Runner.xcworkspace \
   -configuration Debug \
   -sdk iphonesimulator \
   -arch arm64 \
-  -derivedDataPath /tmp/fit-connect-sim-build \
+  -derivedDataPath /tmp/pocket-buddy-sim-build \
   build
 
 cd ..
 
 # ビルド成果物を探す
-find /tmp/fit-connect-sim-build -name "Runner.app" -path "*Debug-iphonesimulator*" -type d
+find /tmp/pocket-buddy-sim-build -name "Runner.app" -path "*Debug-iphonesimulator*" -type d
 ```
 
 見つかった `Runner.app` を専用ツールでインストール・起動する（パネルも再アタッチされる）:
@@ -179,7 +179,7 @@ mcp__Claude_Code_iOS_Simulator__control:
 | 表示画面 | 状態 | 対応 |
 |----------|------|------|
 | 下部に5タブ（ホーム/メッセージ/プラン/記録/設定）が見える | **ログイン済み** | → Step 4 へ |
-| 「FIT-CONNECT」ロゴ + 「新規登録」ボタン | **ウェルカム画面**（未ログイン） | → 下記へ |
+| 「Pocket Buddy」ロゴ + 「新規登録」ボタン | **ウェルカム画面**（未ログイン） | → 下記へ |
 | ログイン画面（メール入力 等） | **ログイン画面**（未ログイン） | → 下記へ |
 
 ### アプリのログイン分岐（app.dart）
@@ -304,7 +304,7 @@ xcrun simctl io CFF5D783-5EF1-45A1-ABDA-ECA48644267B screenshot <scratchpad>/bug
 Agent:
   subagent_type: Explore
   prompt: |
-    fit-connect-mobileアプリで以下の不具合が発生しています。原因を調査してください。
+    pocket-buddy-appアプリで以下の不具合が発生しています。原因を調査してください。
 
     ## 不具合内容
     [不具合の詳細]
@@ -326,7 +326,7 @@ Agent:
     - 変更されたファイル: [git diff で確認した変更ファイル一覧]
     - 関連しそうなProvider/Widget: [推測される関連コード]
 
-    プロジェクトルート: fit-connect-mobile/（リポジトリルート相対）
+    プロジェクトルート: pocket-buddy-app/（リポジトリルート相対）
 ```
 
 ### 5-4. 調査結果に基づく修正
@@ -364,7 +364,7 @@ Agent:
 ### 「テストログイン（開発用）」ボタンが表示されない
 
 `--dart-define-from-file=dev_login.json` 無しでビルドされている（またはホットリロードで済ませた）。
-`flutter run` を停止し、Step 2-4 のコマンドで再起動する。`fit-connect-mobile/` で実行しているか、`test -f dev_login.json` も確認。
+`flutter run` を停止し、Step 2-4 のコマンドで再起動する。`pocket-buddy-app/` で実行しているか、`test -f dev_login.json` も確認。
 
 ### flutter run が "Unable to find destination" で失敗する
 
@@ -375,7 +375,7 @@ Xcode 26 と Flutter の互換性問題。Step 2-4 のフォールバック手�
 シミュレータビルドには `iphonesimulator` が `SUPPORTED_PLATFORMS` に含まれている必要がある。
 
 ```bash
-grep "SUPPORTED_PLATFORMS" fit-connect-mobile/ios/Runner.xcodeproj/project.pbxproj
+grep "SUPPORTED_PLATFORMS" pocket-buddy-app/ios/Runner.xcodeproj/project.pbxproj
 ```
 
 `iphoneos` のみの場合は `SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";` に修正する。
@@ -383,7 +383,7 @@ grep "SUPPORTED_PLATFORMS" fit-connect-mobile/ios/Runner.xcodeproj/project.pbxpr
 ### Pod install が失敗する
 
 ```bash
-cd fit-connect-mobile/ios
+cd pocket-buddy-app/ios
 pod deintegrate
 pod install --repo-update
 cd ../..

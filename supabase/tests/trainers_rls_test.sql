@@ -5,7 +5,7 @@
 -- 「新規 RLS ポリシー追加時は anon/authenticated/他人ロールでのアクセス可否を
 --  検証するテストを supabase/tests/ に追加する」に基づく自己完結テスト。
 --
--- 流し方（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 流し方（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   bash supabase/tests/run_all.sh supabase/tests/trainers_rls_test.sql
 --   psql で直接流すなら:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \

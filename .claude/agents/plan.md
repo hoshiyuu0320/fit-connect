@@ -13,8 +13,8 @@ tools:
 
 ## 対象プロジェクト
 
-- `fit-connect/` — Next.js Web アプリ（トレーナー向け）
-- `fit-connect-mobile/fit_connect_mobile/` — Flutter モバイルアプリ（クライアント向け）
+- `pocket-buddy-studio/` — Next.js Web アプリ（トレーナー向け）
+- `pocket-buddy-app/` — Flutter モバイルアプリ（クライアント向け）
 
 ## タスク
 
@@ -37,14 +37,14 @@ tools:
 
 ## 担当エージェント割り当て
 
-### Web (fit-connect/)
+### Web (pocket-buddy-studio/)
 | タスク種別 | エージェント |
 |-----------|------------|
 | Page/Component | nextjs-ui |
 | Supabaseクエリ | supabase |
 | Zustand Store | zustand |
 
-### Mobile (fit-connect-mobile/fit_connect_mobile/)
+### Mobile (pocket-buddy-app/)
 | タスク種別 | エージェント |
 |-----------|------------|
 | Widget/Screen | flutter-ui |

@@ -13,7 +13,7 @@
 -- 本テストは、正規の書き込み経路（Mobile / Web / Edge Function / DEFINER 関数）を
 -- 壊さずに、上記の不正な書き込みだけが拒否されることを検証する。
 --
--- 実行方法（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 実行方法（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 -f - < supabase/tests/column_write_guards_test.sql
 --   ※ コンテナ名は環境に合わせて読み替える

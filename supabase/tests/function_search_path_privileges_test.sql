@@ -65,7 +65,7 @@
 --   ACL の grantee: トリガー関数 6 本 = {postgres} だけ / can_edit_message = {authenticated, postgres}
 --   （いずれも PUBLIC なし）/ get_* 2 本 = PUBLIC + {anon, authenticated, postgres, service_role}
 --
--- 実行方法（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 実行方法（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 -f - < supabase/tests/function_search_path_privileges_test.sql
 --

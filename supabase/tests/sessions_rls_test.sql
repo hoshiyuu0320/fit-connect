@@ -13,7 +13,7 @@
 --  検証するテストを supabase/tests/ に追加する」に基づく自己完結テスト
 -- （payments_rls_test.sql のパターン踏襲）。
 --
--- 実行方法（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 実行方法（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 -f - < supabase/tests/sessions_rls_test.sql
 --

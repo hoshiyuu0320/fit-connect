@@ -2,7 +2,7 @@
 name: android-emulator-qa
 description: |
   Android Emulator QA - コード変更後のAndroidアプリ動作確認スキル。
-  fit-connect-mobileの実装タスク完了後に、`dev_login.json` 付きビルド（テストログイン有効）を
+  pocket-buddy-appの実装タスク完了後に、`dev_login.json` 付きビルド（テストログイン有効）を
   fvm 経由でAndroidエミュレータに起動し、adb（screencap / uiautomator dump / input tap 等）で
   画面操作・動作検証を行う。computer use は不要で、ユーザーが Mac を操作中でも実行できる。
 
@@ -38,7 +38,7 @@ adb コマンドで画面確認・操作を行うスキル。
 
 ## 前提・共通ルール
 
-- 作業ディレクトリ: リポジトリルート直下の `fit-connect-mobile/`
+- 作業ディレクトリ: リポジトリルート直下の `pocket-buddy-app/`
 - Flutter は **fvm 経由** で実行する（`fvm flutter ...`）
 - 動作確認は **必ず `--dart-define-from-file=dev_login.json` 付きビルド** で行う
   - ログイン画面に「テストログイン（開発用）」ボタンが表示される
@@ -120,7 +120,7 @@ $ADB wait-for-device shell getprop sys.boot_completed
 ### 3-1. 依存関係 & コード生成（必要な場合のみ）
 
 ```bash
-cd fit-connect-mobile
+cd pocket-buddy-app
 fvm flutter pub get
 fvm dart run build_runner build --delete-conflicting-outputs
 ```
@@ -128,7 +128,7 @@ fvm dart run build_runner build --delete-conflicting-outputs
 ### 3-2. ビルド & 起動（標準コマンド）
 
 ```bash
-cd fit-connect-mobile
+cd pocket-buddy-app
 test -f dev_login.json && echo "dev_login.json OK"
 fvm flutter run -d emulator-5556 --dart-define-from-file=dev_login.json
 ```
@@ -147,7 +147,7 @@ fvm flutter run -d emulator-5556 --dart-define-from-file=dev_login.json
 | 表示画面 | 状態 | 対応 |
 |----------|------|------|
 | 下部に5タブ（ホーム/メッセージ/プラン/記録/設定）が見える | **ログイン済み** | → Step 5 へ |
-| 「FIT-CONNECT」ロゴ + 「新規登録」ボタン | **ウェルカム画面**（未ログイン） | → 下記へ |
+| 「Pocket Buddy」ロゴ + 「新規登録」ボタン | **ウェルカム画面**（未ログイン） | → 下記へ |
 | ログイン画面（メール入力 等） | **ログイン画面**（未ログイン） | → 下記へ |
 
 ### アプリのログイン分岐（app.dart）
@@ -287,7 +287,7 @@ $ADB -s $DEV logcat -d -t 300 | grep -iE "flutter|error|exception" > <scratch>/b
 Agent:
   subagent_type: Explore
   prompt: |
-    fit-connect-mobileアプリ（Android）で以下の不具合が発生しています。原因を調査してください。
+    pocket-buddy-appアプリ（Android）で以下の不具合が発生しています。原因を調査してください。
 
     ## 不具合内容
     [不具合の詳細]
@@ -309,7 +309,7 @@ Agent:
     - 変更されたファイル: [git diff で確認した変更ファイル一覧]
     - 関連しそうなProvider/Widget: [推測される関連コード]
 
-    プロジェクトルート: fit-connect-mobile/（リポジトリルート相対）
+    プロジェクトルート: pocket-buddy-app/（リポジトリルート相対）
 ```
 
 ### 6-4. 調査結果に基づく修正
@@ -351,7 +351,7 @@ PATH に無い。`ADB=~/Library/Android/sdk/platform-tools/adb` を定義して�
 ### 「テストログイン（開発用）」ボタンが表示されない
 
 `--dart-define-from-file=dev_login.json` 無しでビルドされている（またはホットリロードで済ませた）。
-`flutter run` を停止し、Step 3-2 のコマンドで再起動する。`fit-connect-mobile/` で実行しているかも確認。
+`flutter run` を停止し、Step 3-2 のコマンドで再起動する。`pocket-buddy-app/` で実行しているかも確認。
 
 ### `adb devices` で `offline` / 何も表示されない
 
