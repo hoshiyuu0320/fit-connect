@@ -1,5 +1,5 @@
 -- =============================================
--- FIT-CONNECT Seed Data
+-- Pocket Buddy Seed Data
 -- =============================================
 -- このファイルは supabase db reset 時に自動的に実行されます
 -- 実行順序: schema.sql → seed.sql

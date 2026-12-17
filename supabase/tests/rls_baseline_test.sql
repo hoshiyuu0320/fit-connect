@@ -7,7 +7,7 @@
 --   - 誰でも通すポリシー（USING (true) など）を足してしまう
 -- 表の一覧は pg_class から取る。表を足すと、自動でこのテストの対象になる。
 --
--- 流し方（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 流し方（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 -f - < supabase/tests/rls_baseline_test.sql
 --   ※ コンテナ名は環境に合わせて読み替える

@@ -1,6 +1,6 @@
-# FIT-CONNECT-MOBILE セットアップガイド
+# Pocket Buddy App セットアップガイド
 
-**プロジェクト名**: FIT-CONNECT-MOBILE  
+**プロジェクト名**: Pocket Buddy App  
 **フレームワーク**: Flutter  
 **対象プラットフォーム**: iOS / Android  
 **作成日**: 2025年12月20日
@@ -93,7 +93,7 @@ flutter run
 
 ```yaml
 name: pocket_buddy
-description: "FIT-CONNECT クライアント向けモバイルアプリ"
+description: "Pocket Buddy クライアント向けモバイルアプリ"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -611,12 +611,12 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'FIT-CONNECT',
+      title: 'Pocket Buddy',
       theme: AppTheme.lightTheme,
       debugShowCheckedModeBanner: false,
       home: const Scaffold(
         body: Center(
-          child: Text('FIT-CONNECT Mobile'),
+          child: Text('Pocket Buddy App'),
         ),
       ),
     );
@@ -702,7 +702,7 @@ flutter run
 ### 10.2 確認事項
 
 - ✅ アプリが起動する
-- ✅ "FIT-CONNECT Mobile" の文字が表示される
+- ✅ "Pocket Buddy App" の文字が表示される
 - ✅ Supabaseに接続できる（ログで確認）
 
 ### 10.3 Supabase接続確認
@@ -723,13 +723,13 @@ class MyApp extends StatelessWidget {
     print('Supabase URL: ${client.supabaseUrl}');
     
     return MaterialApp(
-      title: 'FIT-CONNECT',
+      title: 'Pocket Buddy',
       home: Scaffold(
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text('FIT-CONNECT Mobile'),
+              const Text('Pocket Buddy App'),
               const SizedBox(height: 16),
               Text('Connected to: ${client.supabaseUrl}'),
             ],

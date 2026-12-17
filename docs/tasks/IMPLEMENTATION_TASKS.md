@@ -1,4 +1,4 @@
-# FIT-CONNECT - 新機能タスク一覧
+# Pocket Buddy - 新機能タスク一覧
 
 **作成日**: 2026年3月29日
 **バージョン**: 2.0
@@ -126,7 +126,8 @@
   - [x] （フォローアップ候補）Android のアプリ名が `fit_connect_mobile` のまま（マニフェストの `android:label`）。Health Connect の権限画面（「Allow fit_connect_mobile to access your fitness and wellness data?」）とホーム画面に出る。iOS の表示名は「Pocket Buddy」に変更済み（2026-12-12、ブランチ `chore/pocketbuddy-display-name-iphone-only`。あわせて iOS を iPhone 専用に: `TARGETED_DEVICE_FAMILY = 1`、`UISupportedInterfaceOrientations~ipad` を削除）。Android の表示名はオーナーが決める（2026-12-13 `android:label` を Pocket Buddy に変更。chore/pocket-buddy-rename）
   - [x] Dart パッケージ名を `fit_connect_mobile` → `pocket_buddy` に変更（`package:pocket_buddy/...`。2026-12-13、ブランチ `chore/pocket-buddy-rename`）。Web の package.json の name も `pocket-buddy-web` に変更。**他のブランチは取り込み後に `git grep -lz "package:fit_connect_mobile/" -- fit-connect-mobile | xargs -0 perl -pi -e "s{package:fit_connect_mobile/}{package:pocket_buddy/}g"` を流す**
   - [ ] （フォローアップ・リリース前に判断）アプリ内・Web・規約に残る「FIT-CONNECT」の表記を Pocket Buddy に直す（Mobile: ようこそ画面・同意ダイアログ・設定のバージョン表記・睡眠の権限案内・`MaterialApp.title`。Web: `siteConfig`・ヘッダー・LP・OGP・利用規約 / プライバシーポリシー / 特商法のサービス名）。規約の文言はオーナーが決める
-  - [ ] （フォローアップ・1.0.0 リリース後）フォルダ名（`fit-connect-mobile/`・`fit-connect/`）と GitHub リポジトリ名の変更。開いているブランチと worktree が少ないときに、Vercel の Root Directory の変更と合わせて行う。iOS の `Runner`、Android の applicationId（`com.fitconnect.fit_connect_mobile`）、ディープリンクのスキーム（`fitconnectmobile://`）は変えない
+  - [x] （フォローアップ・1.0.0 リリース後）フォルダ名（`fit-connect-mobile/`・`fit-connect/`）と GitHub リポジトリ名の変更。開いているブランチと worktree が少ないときに、Vercel の Root Directory の変更と合わせて行う。iOS の `Runner`、Android の applicationId（`com.fitconnect.fit_connect_mobile`）、ディープリンクのスキーム（`fitconnectmobile://`）は変えない
+    - 2026-12-17 フォルダ改名（`fit-connect/` → `pocket-buddy-studio/`、`fit-connect-mobile/` → `pocket-buddy-app/`）と現行ドキュメント・設定・コメントのパス更新（ブランチ `chore/rename-inner-dirs-pocket-buddy`）。GitHub リポジトリは `hoshiyuu0320/pocket-buddy` に変更済み。**残作業: Vercel の Root Directory を `pocket-buddy-studio` に変更**。他のブランチは取り込み時にパスの衝突（rename）に注意
   - [x] 睡眠を起床日でまとめるとき、0 時（JST）より前に終わるステージが前日に入っていた（2026-11-14 修正、ブランチ `fix/sleep-night-grouping`。#117 を 2026-11-23 にマージ）
     - iOS も同じ。既存の不具合
     - `getSleepData` を、点をひと晩ずつまとめてから（隙間が 3 時間未満なら同じ晩）、その晩の起床の JST 日付で分けるようにした

@@ -1,4 +1,4 @@
-# FIT-CONNECT Mobile - 実装タスク一覧
+# Pocket Buddy App - 実装タスク一覧
 
 **作成日**: 2025年12月30日
 **バージョン**: 3.9
@@ -1313,7 +1313,7 @@ class Trainer {
 | 17 | **データエクスポート** | CSV/PDF出力 | 中 |
 | 18 | **テスト実装** | ユニット、ウィジェット、統合テスト | 大 |
 
-> **Note:** 新機能タスク（ヘルスケア連携・オンボーディング・LLMカロリー計算・ランディングページ）は `FIT-CONNECT/docs/tasks/IMPLEMENTATION_TASKS.md` で管理
+> **Note:** 新機能タスク（ヘルスケア連携・オンボーディング・LLMカロリー計算・ランディングページ）は ルートの `docs/tasks/IMPLEMENTATION_TASKS.md` で管理
 
 ---
 

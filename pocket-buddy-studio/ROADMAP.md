@@ -1,4 +1,4 @@
-# FIT-CONNECT 実装ロードマップ
+# Pocket Buddy 実装ロードマップ
 
 ## プロジェクト概要
 

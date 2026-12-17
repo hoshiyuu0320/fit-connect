@@ -9,7 +9,7 @@
 --   各 repository の create / update / delete（タスク 10.2 の直接記録。id をアプリが決める INSERT を含む）/
 --   parse-message-tags・delete-account（service_role）/ FK の参照動作 / postgres
 --
--- 実行方法（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 実行方法（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   bash supabase/tests/run_all.sh supabase/tests/records_write_guards_test.sql
 --   または
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \

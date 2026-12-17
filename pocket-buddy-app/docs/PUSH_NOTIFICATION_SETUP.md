@@ -1,6 +1,6 @@
 # プッシュ通知セットアップ手順
 
-FIT-CONNECT Mobile アプリのプッシュ通知を有効にするための手動セットアップ手順です。
+Pocket Buddy App アプリのプッシュ通知を有効にするための手動セットアップ手順です。
 コード実装は完了済みのため、以下の外部サービス設定を順番に行ってください。
 
 ---
@@ -92,7 +92,7 @@ iOSでプッシュ通知を受信するには、Apple Push Notification service 
 3. 左メニュー → **「Keys」** をクリック
 4. **「+」** ボタンをクリックして新しいキーを作成
 5. 以下を設定:
-   - **Key Name**: `FIT-CONNECT APNs Key`（任意の名前）
+   - **Key Name**: `Pocket Buddy APNs Key`（任意の名前）
    - **Apple Push Notifications service (APNs)** にチェックを入れる
 6. **「Continue」** → **「Register」** をクリック
 7. **Key ID** をメモしておく（後で使用）

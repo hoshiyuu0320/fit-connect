@@ -6,7 +6,7 @@
 -- exclusion_reason を、痕跡の種類ごとに1つずつ入れた試験用顧客で検証する自己完結テスト
 -- （session_reminder_test.sql のパターン踏襲）。
 --
--- 実行方法（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 実行方法（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 -f - < supabase/tests/client_activity_snapshot_test.sql
 --

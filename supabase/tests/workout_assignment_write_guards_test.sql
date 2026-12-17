@@ -19,7 +19,7 @@
 -- 本テストは、正規の書き込み経路（Mobile の 5 つの書き込み / Web の API = service_role /
 -- auto-skip-workouts / FK の参照動作）を壊さずに、上記の書き込みだけが拒否されることを確かめる。
 --
--- 実行方法（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 実行方法（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 -f - < supabase/tests/workout_assignment_write_guards_test.sql
 --   ※ コンテナ名は環境に合わせて読み替える
@@ -1072,7 +1072,7 @@ END $$;
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
--- ケース i1〜i6: Mobile（fit-connect-mobile/lib/features/workout/data/workout_repository.dart）
+-- ケース i1〜i6: Mobile（pocket-buddy-app/lib/features/workout/data/workout_repository.dart）
 --   の 5 つの書き込みを、送る列の組そのままで行う（すべて .update(map).eq('id', ...)）。
 --   時刻は DateTime.now().toUtc().toIso8601String() の形（UTC・マイクロ秒・Z）
 -- -----------------------------------------------------------------------------

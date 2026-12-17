@@ -38,7 +38,7 @@
 --     クレーム自体が無い（postgres 等の直接 DB セッション）場合のみ許可。それ以外は 42501
 --   - 拒否は RAISE EXCEPTION 'ACHIEVEMENT_RATE_FORBIDDEN'（ERRCODE 42501）
 --
--- 実行方法（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 実行方法（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 -f - < supabase/tests/definer_functions_privileges_test.sql
 --

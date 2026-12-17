@@ -1,4 +1,4 @@
-# FIT-CONNECT Mobile: ワークアウト未完了対応 + 週間ビュー拡張 設計書
+# Pocket Buddy App: ワークアウト未完了対応 + 週間ビュー拡張 設計書
 
 > 作成日: 2026-02-22
 > 対象: モバイルアプリ（Flutter / Riverpod）+ Supabase Edge Function

@@ -1,4 +1,4 @@
-# FIT-CONNECT Mobile: ワークアウト完了報告 改修設計書
+# Pocket Buddy App: ワークアウト完了報告 改修設計書
 
 > 作成日: 2026-02-22
 > 対象: モバイルアプリ（Flutter / Riverpod）

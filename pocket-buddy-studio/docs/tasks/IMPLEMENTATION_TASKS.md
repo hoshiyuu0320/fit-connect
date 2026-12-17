@@ -1,4 +1,4 @@
-# FIT-CONNECT Web - 実装タスク一覧
+# Pocket Buddy Studio - 実装タスク一覧
 
 **作成日**: 2026年2月1日
 **バージョン**: 2.5

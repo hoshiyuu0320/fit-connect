@@ -17,7 +17,7 @@
 -- 積むことを固定する自己完結テスト
 -- （definer_functions_privileges_test.sql / session_reminder_test.sql のパターン踏襲）。
 --
--- 実行方法（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 実行方法（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 -f - < supabase/tests/parse_message_tags_webhook_test.sql
 --

@@ -2,7 +2,7 @@
 -- 記録の連続 get_record_streak（20261123000000_record_streak.sql）のテスト
 -- （設計書 §3〜§5.3: docs/superpowers/specs/2026-11-23-record-streak-design.md）
 --
--- 実行方法（FIT-CONNECT リポジトリルートから。ローカル Supabase スタック起動中）:
+-- 実行方法（リポジトリルートから。ローカル Supabase スタック起動中）:
 --   docker exec -i supabase_db_fit-connect psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 -f - < supabase/tests/record_streak_test.sql
 --
