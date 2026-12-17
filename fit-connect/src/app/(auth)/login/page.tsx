@@ -5,25 +5,53 @@ import Link from "next/link"
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
 import DevLoginButton from '@/components/auth/DevLoginButton';
+import { GOOGLE_LOGIN_FAILED_MESSAGE, LOGIN_FAILED_MESSAGE, isInvalidCredentialsError, mapLoginError } from '@/lib/auth/loginError';
+
+type LoginError = {
+    message: string
+    /** true: 認証情報の誤り（入力欄を赤枠にする） / false: それ以外の失敗（メッセージのみ） */
+    field: boolean
+}
+
+const inputClassName = (hasError: boolean) =>
+    `w-full h-10 bg-white border rounded-md px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 transition-colors ${
+        hasError
+            ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-[#DC2626]/10"
+            : "border-[#E2E8F0] focus:border-[#14B8A6] focus:ring-[#14B8A6]/10"
+    }`
 
 export default function LoginPage() {
     const [password, setPassword] = useState("")
     const [email, setEmail] = useState("")
+    const [loginError, setLoginError] = useState<LoginError | null>(null)
+    const [submitting, setSubmitting] = useState(false)
     const router = useRouter();
+
+    const fieldError = loginError?.field === true
 
     const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        if (submitting) return;
+        setLoginError(null);
+        setSubmitting(true);
         try {
-            const { error: signUpError } = await supabase.auth.signInWithPassword({
+            const { error: signInError } = await supabase.auth.signInWithPassword({
                 email: email,
                 password: password,
             })
-            if (signUpError) {
-                throw signUpError;
+            if (signInError) {
+                setLoginError({
+                    message: mapLoginError(signInError),
+                    field: isInvalidCredentialsError(signInError),
+                });
+                setSubmitting(false);
+                return;
             }
+            // 成功時は遷移完了まで submitting を維持して二重送信を防ぐ
             router.push('/dashboard');
         } catch {
-            alert('エラーが発生しました');
+            setLoginError({ message: LOGIN_FAILED_MESSAGE, field: false });
+            setSubmitting(false);
         }
     }
 
@@ -33,18 +61,25 @@ export default function LoginPage() {
 
     const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setPassword(e.target.value)
+        setLoginError(null)
     }
 
     const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setEmail(e.target.value)
+        setLoginError(null)
     }
 
     const handleGoogleLogin = async () => {
-        const { error } = await supabase.auth.signInWithOAuth({
-            provider: 'google',
-            options: { redirectTo: `${location.origin}/auth/callback` },
-        })
-        if (error) alert('Google認証に失敗しました')
+        setLoginError(null)
+        try {
+            const { error } = await supabase.auth.signInWithOAuth({
+                provider: 'google',
+                options: { redirectTo: `${location.origin}/auth/callback` },
+            })
+            if (error) setLoginError({ message: GOOGLE_LOGIN_FAILED_MESSAGE, field: false })
+        } catch {
+            setLoginError({ message: GOOGLE_LOGIN_FAILED_MESSAGE, field: false })
+        }
     }
 
 
@@ -73,10 +108,13 @@ export default function LoginPage() {
                             <input
                                 type="email"
                                 id="email"
+                                autoComplete="email"
                                 placeholder="example@mail.com"
                                 value={email}
                                 onChange={handleEmailChange}
-                                className="w-full h-10 bg-white border border-[#E2E8F0] rounded-md px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#14B8A6] focus:ring-2 focus:ring-[#14B8A6]/10 transition-colors"
+                                aria-invalid={fieldError ? true : undefined}
+                                aria-describedby={fieldError ? "login-error" : undefined}
+                                className={inputClassName(fieldError)}
                             />
                         </div>
 
@@ -91,18 +129,28 @@ export default function LoginPage() {
                             <input
                                 type="password"
                                 id="password"
+                                autoComplete="current-password"
                                 value={password}
                                 onChange={handlePasswordChange}
-                                className="w-full h-10 bg-white border border-[#E2E8F0] rounded-md px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#14B8A6] focus:ring-2 focus:ring-[#14B8A6]/10 transition-colors"
+                                aria-invalid={fieldError ? true : undefined}
+                                aria-describedby={fieldError ? "login-error" : undefined}
+                                className={inputClassName(fieldError)}
                             />
                         </div>
+
+                        {loginError && (
+                            <p id="login-error" role="alert" className="text-sm text-[#DC2626]">
+                                {loginError.message}
+                            </p>
+                        )}
 
                         {/* Submit */}
                         <button
                             type="submit"
-                            className="w-full h-11 bg-[#14B8A6] hover:bg-[#0D9488] text-white text-sm font-semibold rounded-md transition-colors cursor-pointer"
+                            disabled={submitting}
+                            className="w-full h-11 bg-[#14B8A6] hover:bg-[#0D9488] text-white text-sm font-semibold rounded-md transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-[#14B8A6]"
                         >
-                            ログイン
+                            {submitting ? 'ログイン中...' : 'ログイン'}
                         </button>
                     </form>
 
