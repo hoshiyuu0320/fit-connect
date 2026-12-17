@@ -24,21 +24,21 @@ Supabaseバックエンドを専門とするエージェント。両プロジェ
 - RLSポリシー
 - Database Functions
 - Edge Functions
-- Web側: `fit-connect/src/lib/supabase/` のクエリ関数、`fit-connect/src/app/api/` のAPI Routes
-- Mobile側: `fit-connect-mobile/fit_connect_mobile/lib/services/supabase_service.dart`
+- Web側: `pocket-buddy-studio/src/lib/supabase/` のクエリ関数、`pocket-buddy-studio/src/app/api/` のAPI Routes
+- Mobile側: `pocket-buddy-app/lib/services/supabase_service.dart`
 
 ## 重要な注意
 
 - **DBスキーマの変更は両プロジェクトに影響する**
-- Web側の型定義: `fit-connect/src/types/`
-- Mobile側のモデル: `fit-connect-mobile/fit_connect_mobile/lib/shared/models/` および各featureの `models/`
+- Web側の型定義: `pocket-buddy-studio/src/types/`
+- Mobile側のモデル: `pocket-buddy-app/lib/shared/models/` および各featureの `models/`
 - スキーマ変更時は両方の型/モデルの更新が必要
 
 ## Web側パターン
 
-- Browser client: `fit-connect/src/lib/supabase.ts`（ANON_KEY）
-- Admin client: `fit-connect/src/lib/supabaseAdmin.ts`（SERVICE_ROLE_KEY）
-- 1操作1ファイル: `fit-connect/src/lib/supabase/`
+- Browser client: `pocket-buddy-studio/src/lib/supabase.ts`（ANON_KEY）
+- Admin client: `pocket-buddy-studio/src/lib/supabaseAdmin.ts`（SERVICE_ROLE_KEY）
+- 1操作1ファイル: `pocket-buddy-studio/src/lib/supabase/`
 
 ## Mobile側パターン
 

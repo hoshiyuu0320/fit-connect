@@ -1,4 +1,4 @@
-# Codex CLI プロジェクト設定 — FIT-CONNECT monorepo
+# Codex CLI プロジェクト設定 — Pocket Buddy monorepo
 #
 # プロジェクト固有の Codex 動作のみをここに置く。
 # 開発ルール・構成・運用方針の正本は AGENTS.md → CLAUDE.md を参照すること。

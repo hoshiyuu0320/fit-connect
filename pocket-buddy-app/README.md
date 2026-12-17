@@ -1,6 +1,6 @@
 # pocket_buddy
 
-FIT-CONNECT のクライアント向け Flutter アプリ。
+Pocket Buddy のクライアント向け Flutter アプリ。
 
 ## 開発環境セットアップ
 

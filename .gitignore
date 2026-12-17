@@ -17,20 +17,20 @@
 node_modules/
 
 # Build outputs (web)
-fit-connect/.next/
-fit-connect/out/
-fit-connect/build/
+pocket-buddy-studio/.next/
+pocket-buddy-studio/out/
+pocket-buddy-studio/build/
 
 # Build outputs (mobile/flutter)
-fit-connect-mobile/build/
-fit-connect-mobile/.dart_tool/
-fit-connect-mobile/.flutter-plugins
-fit-connect-mobile/.flutter-plugins-dependencies
-fit-connect-mobile/ios/Pods/
-fit-connect-mobile/ios/build/
-fit-connect-mobile/android/.gradle/
-fit-connect-mobile/android/build/
-fit-connect-mobile/android/app/build/
+pocket-buddy-app/build/
+pocket-buddy-app/.dart_tool/
+pocket-buddy-app/.flutter-plugins
+pocket-buddy-app/.flutter-plugins-dependencies
+pocket-buddy-app/ios/Pods/
+pocket-buddy-app/ios/build/
+pocket-buddy-app/android/.gradle/
+pocket-buddy-app/android/build/
+pocket-buddy-app/android/app/build/
 
 # Supabase
 supabase/.branches/

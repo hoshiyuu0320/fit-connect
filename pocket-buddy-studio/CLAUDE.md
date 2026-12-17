@@ -26,7 +26,7 @@ npm run lint
 
 ## Architecture Overview
 
-FIT-CONNECT is a fitness trainer management platform consisting of a Next.js 15 web application for trainers and a planned Flutter native app for clients, both backed by Supabase.
+Pocket Buddy is a fitness trainer management platform consisting of a Next.js 15 web application for trainers and a planned Flutter native app for clients, both backed by Supabase.
 
 ### Core Technology Stack
 

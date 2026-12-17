@@ -1,7 +1,7 @@
-# CLAUDE.md — FIT-CONNECT Monorepo
+# CLAUDE.md — Pocket Buddy Monorepo
 
-このディレクトリは FIT-CONNECT プロジェクトの **モノレポ** ルートです。
-Web (Next.js) と Mobile (Flutter) を **単一の Git リポジトリ** で管理しています（`hoshiyuu0320/fit-connect`）。
+このディレクトリは Pocket Buddy プロジェクトの **モノレポ** ルートです。
+Web (Next.js) と Mobile (Flutter) を **単一の Git リポジトリ** で管理しています（`hoshiyuu0320/pocket-buddy`）。
 
 > 2026-04-26: 旧 `hoshiyuu0320/fit-connect-mobile` リポジトリを `git subtree` で取り込み、モノレポへ移行完了。
 > 旧 mobile リポジトリは archive 化されています。
@@ -9,18 +9,18 @@ Web (Next.js) と Mobile (Flutter) を **単一の Git リポジトリ** で管�
 ## プロジェクト構成
 
 ```
-FIT-CONNECT/                  # ← Git ルート (hoshiyuu0320/fit-connect)
+pocket-buddy/                 # ← Git ルート (hoshiyuu0320/pocket-buddy)
 ├── .git/                     # 単一の .git
 ├── .claude/                  # 統括用agents・skills
 ├── CLAUDE.md                 # ← このファイル（共通ルール）
 ├── supabase/                 # 共有Supabase設定（migrations / functions / config.toml）
 ├── docs/
 │   └── tasks/                # 横断タスク・lessons・移行記録
-├── fit-connect/              # Trainer Web App (Next.js 15)
+├── pocket-buddy-studio/      # Trainer Web App (Next.js 15)
 │   ├── CLAUDE.md             # Web固有の設定・ルール
 │   ├── .claude/              # Web固有のagents
 │   └── docs/                 # Web固有のドキュメント
-└── fit-connect-mobile/       # Client Mobile App (Flutter)
+└── pocket-buddy-app/         # Client Mobile App (Flutter)
     ├── CLAUDE.md             # Mobile固有の設定・ルール
     ├── .claude/              # Mobile固有のagents
     └── docs/                 # Mobile固有のドキュメント
@@ -45,23 +45,23 @@ FIT-CONNECT/                  # ← Git ルート (hoshiyuu0320/fit-connect)
 Web/Mobile は **同じ Supabase プロジェクト**を共有しています。
 
 - 設定一元化: ルート直下の `supabase/`（`migrations/`、`functions/`、`config.toml`）が真の所在
-- ローカル CLI 操作（`supabase start`、`supabase db push` 等）は **ルート FIT-CONNECT/ から** 実行
+- ローカル CLI 操作（`supabase start`、`supabase db push` 等）は **ルート pocket-buddy/ から** 実行
 - DBスキーマの変更は**両プロジェクトへの影響を必ず確認**すること
-- Web側の型定義: `fit-connect/src/types/`
-- Mobile側のモデル: `fit-connect-mobile/lib/shared/models/`
+- Web側の型定義: `pocket-buddy-studio/src/types/`
+- Mobile側のモデル: `pocket-buddy-app/lib/shared/models/`
 - スキーマ変更時は**両方の型/モデルを更新**すること
 
 ### 実装タスク管理
 
 - **ドキュメント・タスクリストは全て `docs/tasks/` 配下に配置する**
 - 横断タスク（新機能）: `docs/tasks/IMPLEMENTATION_TASKS.md`
-- Web固有: `fit-connect/docs/tasks/IMPLEMENTATION_TASKS.md`
-- Mobile固有: `fit-connect-mobile/docs/tasks/IMPLEMENTATION_TASKS.md`
+- Web固有: `pocket-buddy-studio/docs/tasks/IMPLEMENTATION_TASKS.md`
+- Mobile固有: `pocket-buddy-app/docs/tasks/IMPLEMENTATION_TASKS.md`
 - 実装の進捗は随時更新すること
 
 ## Technology Stack
 
-| 項目      | Web (fit-connect)       | Mobile (fit-connect-mobile) |
+| 項目      | Web (pocket-buddy-studio)       | Mobile (pocket-buddy-app) |
 | --------- | ----------------------- | --------------------------- |
 | Framework | Next.js 15 (App Router) | Flutter                     |
 | Language  | TypeScript              | Dart                        |
@@ -79,13 +79,13 @@ Web/Mobile は **同じ Supabase プロジェクト**を共有しています。
 | plan         | プロジェクト横断の実装計画           |
 | supabase     | 共有バックエンドの管理               |
 
-### Web固有エージェント（fit-connect/.claude/agents/）
+### Web固有エージェント（pocket-buddy-studio/.claude/agents/）
 | エージェント | 用途               |
 | ------------ | ------------------ |
 | nextjs-ui    | Page/Component作成 |
 | zustand      | Store作成・管理    |
 
-### Mobile固有エージェント（fit-connect-mobile/.claude/agents/）
+### Mobile固有エージェント（pocket-buddy-app/.claude/agents/）
 | エージェント | 用途               |
 | ------------ | ------------------ |
 | flutter-ui   | Widget/Screen作成  |
@@ -99,16 +99,16 @@ Web/Mobile は **同じ Supabase プロジェクト**を共有しています。
 | android-emulator-qa | Mobile側コード変更後の Android Emulator 動作確認（adb） |
 | ui-ux-pro-max   | UI実装前のデザインシステム生成              |
 
-## Design Tokens — Web (fit-connect) 用
+## Design Tokens — Web (pocket-buddy-studio) 用
 
-> **注意:** 以下のデザイントークンは **fit-connect（Trainer Web App）** 向けに策定されたものです。
-> Mobile（fit-connect-mobile）には別途デザイン方針を定義してください。
+> **注意:** 以下のデザイントークンは **pocket-buddy-studio（Trainer Web App）** 向けに策定されたものです。
+> Mobile（pocket-buddy-app）には別途デザイン方針を定義してください。
 
 - Concept: Modern, Sophisticated, Gender-neutral Fitness Management Tool
 - Typography (JP): 'Noto Sans JP', sans-serif
 - Border-radius: 6px（丸すぎない、尖りすぎないプロフェッショナルなカーブ）
 
-### UI/UX Anti-Patterns — Web (fit-connect) 用
+### UI/UX Anti-Patterns — Web (pocket-buddy-studio) 用
 - AI特有の安っぽいグラデーション禁止
 - 意味のない濃いドロップシャドウ禁止
 - ボタンやカードの角を丸めすぎない（max 8px）
@@ -139,9 +139,9 @@ UIサブエージェント（`nextjs-ui` / `flutter-ui`）は `Skill` ツール�
 
 サブエージェントによるコード変更が完了したら、**必ず対応するQAスキルを実行**すること:
 
-- **fit-connect（Web）のコード変更後** → `chrome-web-qa` スキルを実行（内蔵ブラウザで動作確認）
-- **fit-connect-mobile（Mobile）のコード変更後** → iOS は `ios-simulator-qa`、Android は `android-emulator-qa` スキルを実行
-  - Mobile の動作確認は常に `dev_login.json` 付きビルドで行う（`fit-connect-mobile/` で `fvm flutter run -d <device> --dart-define-from-file=dev_login.json`）
+- **pocket-buddy-studio（Web）のコード変更後** → `chrome-web-qa` スキルを実行（内蔵ブラウザで動作確認）
+- **pocket-buddy-app（Mobile）のコード変更後** → iOS は `ios-simulator-qa`、Android は `android-emulator-qa` スキルを実行
+  - Mobile の動作確認は常に `dev_login.json` 付きビルドで行う（`pocket-buddy-app/` で `fvm flutter run -d <device> --dart-define-from-file=dev_login.json`）
 
 ユーザーから「確認不要」「スキップして」と指示された場合を除き、実装完了報告前に必ずQAを通すこと。
 

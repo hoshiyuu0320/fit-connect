@@ -13,8 +13,8 @@ tools:
 
 ## 対象プロジェクト
 
-- `fit-connect/` — Next.js Web アプリ（トレーナー向け）
-- `fit-connect-mobile/fit_connect_mobile/` — Flutter モバイルアプリ（クライアント向け）
+- `pocket-buddy-studio/` — Next.js Web アプリ（トレーナー向け）
+- `pocket-buddy-app/` — Flutter モバイルアプリ（クライアント向け）
 
 ## タスク
 
@@ -29,9 +29,9 @@ tools:
 
 ## プロジェクト構造
 
-### Web (fit-connect/)
+### Web (pocket-buddy-studio/)
 ```
-fit-connect/src/
+pocket-buddy-studio/src/
 ├── app/           # Next.js App Router pages
 ├── lib/supabase/  # DB query functions
 ├── store/         # Zustand stores
@@ -39,9 +39,9 @@ fit-connect/src/
 └── components/    # UI components
 ```
 
-### Mobile (fit-connect-mobile/fit_connect_mobile/)
+### Mobile (pocket-buddy-app/)
 ```
-fit_connect_mobile/lib/
+pocket-buddy-app/lib/
 ├── features/      # Feature modules
 ├── services/      # Cross-cutting services
 ├── shared/        # Shared models & widgets

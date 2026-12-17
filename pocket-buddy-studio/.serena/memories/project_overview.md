@@ -1,7 +1,7 @@
-# FIT-CONNECT Project Overview
+# Pocket Buddy Project Overview
 
 ## Purpose
-FIT-CONNECT is a fitness trainer management platform. Trainers use a Next.js web app; clients will use a Flutter mobile app (planned).
+Pocket Buddy is a fitness trainer management platform. Trainers use a Next.js web app; clients will use a Flutter mobile app (planned).
 
 ## Tech Stack
 - Next.js 15 (App Router), React 19, TypeScript 5

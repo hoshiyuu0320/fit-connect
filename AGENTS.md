@@ -1,4 +1,4 @@
-# AGENTS.md — FIT-CONNECT Monorepo
+# AGENTS.md — Pocket Buddy Monorepo
 
 このファイルは OpenAI Codex など `AGENTS.md` 規約に対応したエージェント向けの入口です。
 
@@ -11,8 +11,8 @@
 
 各サブプロジェクトにも同様に正本となる `CLAUDE.md` があります:
 
-- Web (Trainer App): [`fit-connect/CLAUDE.md`](./fit-connect/CLAUDE.md)
-- Mobile (Client App): [`fit-connect-mobile/CLAUDE.md`](./fit-connect-mobile/CLAUDE.md)
+- Web (Trainer App): [`pocket-buddy-studio/CLAUDE.md`](./pocket-buddy-studio/CLAUDE.md)
+- Mobile (Client App): [`pocket-buddy-app/CLAUDE.md`](./pocket-buddy-app/CLAUDE.md)
 
 ## 要点（詳細は CLAUDE.md 参照）
 
