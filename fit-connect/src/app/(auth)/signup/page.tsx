@@ -5,6 +5,15 @@ import { supabase } from '@/lib/supabase';
 import { saveUserConsents } from '@/lib/supabase/saveUserConsents';
 import { useRouter } from 'next/navigation';
 
+/** パスワード入力欄を赤枠にするバリデーションエラーの種類 */
+type PasswordErrorKind = 'mismatch' | 'length'
+
+const inputClassName = (hasError: boolean) =>
+    `w-full bg-white border rounded-md px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 transition-colors ${
+        hasError
+            ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-[#DC2626]/10"
+            : "border-[#E2E8F0] focus:border-[#14B8A6] focus:ring-[#14B8A6]/10"
+    }`
 
 export default function SignUpPage() {
     const [fullName, setFullName] = useState("");
@@ -12,17 +21,25 @@ export default function SignUpPage() {
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [agreedToTerms, setAgreedToTerms] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
+    const [passwordErrorKind, setPasswordErrorKind] = useState<PasswordErrorKind | null>(null);
+    const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const router = useRouter();
 
     const handleSignUp = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        setFormError(null);
+        setPasswordErrorKind(null);
+        setSuccessMessage(null);
 
         if (password !== confirmPassword) {
-            alert('パスワードが一致しません');
+            setFormError('パスワードが一致しません');
+            setPasswordErrorKind('mismatch');
             return;
         }
         if (password.length < 6) {
-            alert('パスワードは6文字以上である必要があります');
+            setFormError('パスワードは6文字以上である必要があります');
+            setPasswordErrorKind('length');
             return;
         }
 
@@ -40,7 +57,7 @@ export default function SignUpPage() {
                 throw signUpError;
             }
 
-            alert('登録完了メールを確認してください');
+            setSuccessMessage('登録完了メールを確認してください');
             const userId = signUpData.user?.id;
             if (!userId) return;
 
@@ -59,7 +76,8 @@ export default function SignUpPage() {
         } catch (error: unknown) {
             console.error('Signup error:', error);
             const message = error instanceof Error ? error.message : 'エラーが発生しました';
-            alert(message);
+            setSuccessMessage(null);
+            setFormError(message);
         }
     }
 
@@ -67,28 +85,44 @@ export default function SignUpPage() {
         router.push('/login');
     }
 
+    const clearFormError = () => {
+        setFormError(null)
+        setPasswordErrorKind(null)
+    }
+
     const handleFullNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setFullName(e.target.value)
+        clearFormError()
     }
 
     const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setEmail(e.target.value)
+        clearFormError()
     }
 
     const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setPassword(e.target.value)
+        clearFormError()
     }
 
     const handleConfirmPasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setConfirmPassword(e.target.value)
+        clearFormError()
     }
 
     const handleGoogleSignUp = async () => {
-        const { error } = await supabase.auth.signInWithOAuth({
-            provider: 'google',
-            options: { redirectTo: `${location.origin}/auth/callback` },
-        })
-        if (error) alert('Google認証に失敗しました')
+        setFormError(null)
+        setPasswordErrorKind(null)
+        setSuccessMessage(null)
+        try {
+            const { error } = await supabase.auth.signInWithOAuth({
+                provider: 'google',
+                options: { redirectTo: `${location.origin}/auth/callback` },
+            })
+            if (error) setFormError('Google認証に失敗しました')
+        } catch {
+            setFormError('Google認証に失敗しました')
+        }
     }
 
 
@@ -121,7 +155,7 @@ export default function SignUpPage() {
                                 id="fullName"
                                 type="text"
                                 placeholder="山田 太郎"
-                                className="w-full bg-white border border-[#E2E8F0] rounded-md px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#14B8A6] focus:ring-2 focus:ring-[#14B8A6]/10 transition-colors"
+                                className={inputClassName(false)}
                                 value={fullName}
                                 onChange={handleFullNameChange}
                                 required
@@ -139,7 +173,7 @@ export default function SignUpPage() {
                                 id="email"
                                 type="email"
                                 placeholder="you@example.com"
-                                className="w-full bg-white border border-[#E2E8F0] rounded-md px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#14B8A6] focus:ring-2 focus:ring-[#14B8A6]/10 transition-colors"
+                                className={inputClassName(false)}
                                 value={email}
                                 onChange={handleEmailChange}
                                 required
@@ -157,7 +191,9 @@ export default function SignUpPage() {
                                 id="password"
                                 type="password"
                                 placeholder="パスワードを入力"
-                                className="w-full bg-white border border-[#E2E8F0] rounded-md px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#14B8A6] focus:ring-2 focus:ring-[#14B8A6]/10 transition-colors"
+                                aria-invalid={passwordErrorKind ? true : undefined}
+                                aria-describedby={passwordErrorKind ? "signup-error" : undefined}
+                                className={inputClassName(passwordErrorKind !== null)}
                                 value={password}
                                 onChange={handlePasswordChange}
                                 required
@@ -176,7 +212,9 @@ export default function SignUpPage() {
                                 id="confirmPassword"
                                 type="password"
                                 placeholder="パスワードを再入力"
-                                className="w-full bg-white border border-[#E2E8F0] rounded-md px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#14B8A6] focus:ring-2 focus:ring-[#14B8A6]/10 transition-colors"
+                                aria-invalid={passwordErrorKind === 'mismatch' ? true : undefined}
+                                aria-describedby={passwordErrorKind === 'mismatch' ? "signup-error" : undefined}
+                                className={inputClassName(passwordErrorKind === 'mismatch')}
                                 value={confirmPassword}
                                 onChange={handleConfirmPasswordChange}
                                 required
@@ -188,7 +226,10 @@ export default function SignUpPage() {
                                 id="agreeToTerms"
                                 type="checkbox"
                                 checked={agreedToTerms}
-                                onChange={(e) => setAgreedToTerms(e.target.checked)}
+                                onChange={(e) => {
+                                    setAgreedToTerms(e.target.checked)
+                                    clearFormError()
+                                }}
                                 className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#E2E8F0] accent-[#14B8A6] cursor-pointer"
                             />
                             <label
@@ -215,6 +256,17 @@ export default function SignUpPage() {
                                 に同意します
                             </label>
                         </div>
+
+                        {formError && (
+                            <p id="signup-error" role="alert" className="text-sm text-[#DC2626]">
+                                {formError}
+                            </p>
+                        )}
+                        {!formError && successMessage && (
+                            <p role="status" className="text-sm text-[#0F766E]">
+                                {successMessage}
+                            </p>
+                        )}
 
                         <div className="pt-1">
                             <button
