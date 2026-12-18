@@ -30,7 +30,8 @@
 --   (c) T1: trainer_schedules の start >= end は trainer_schedules_start_before_end で拒否
 --   (d) T1: 例外の終日（NULL / NULL）と時間帯（10:00-24:00）を入れられる
 --   (e) 例外の片方だけ NULL・start >= end は trainer_schedule_exceptions_time_range_check で拒否
---   (f) 例外の kind が 'off' 以外は trainer_schedule_exceptions_kind_check で拒否
+--   (f) 例外の kind が未知の値（'busy'）は trainer_schedule_exceptions_kind_check で拒否
+--       （'custom' は 20261218000200 で足した。custom の確認は trainer_schedule_exceptions_custom_test.sql）
 --   (g) T1: 自分の例外を読める・更新できる（updated_at が now() になる）・削除できる。
 --       trainer_id を T2 に付け替える UPDATE は拒否（WITH CHECK）
 --   (h) T1: T2 の例外は見えない・書けない（INSERT は拒否、UPDATE / DELETE は 0 行）
@@ -289,22 +290,22 @@ BEGIN
 END $$;
 
 -- (f) kind が off 以外の拒否
-\echo '--- case f: 例外の kind が off 以外だと拒否されること'
+\echo '--- case f: 例外の kind が未知の値だと拒否されること'
 
 DO $$
 DECLARE v_con text;
 BEGIN
   BEGIN
     INSERT INTO public.trainer_schedule_exceptions (trainer_id, exception_date, start_time, end_time, kind) VALUES
-      ('14800000-1218-4000-8000-000000000001', DATE '2027-01-13', '10:00', '12:00', 'custom');
-    RAISE EXCEPTION 'FAIL: kind = custom の例外を入れられた（期待: 拒否）';
+      ('14800000-1218-4000-8000-000000000001', DATE '2027-01-13', '10:00', '12:00', 'busy');
+    RAISE EXCEPTION 'FAIL: kind = busy の例外を入れられた（期待: 拒否）';
   EXCEPTION WHEN check_violation THEN
     GET STACKED DIAGNOSTICS v_con = CONSTRAINT_NAME;
     IF v_con IS DISTINCT FROM 'trainer_schedule_exceptions_kind_check' THEN
-      RAISE EXCEPTION 'FAIL: kind = custom が想定と違う制約 % で拒否された', v_con;
+      RAISE EXCEPTION 'FAIL: kind = busy が想定と違う制約 % で拒否された', v_con;
     END IF;
   END;
-  RAISE NOTICE 'OK: kind が off 以外は trainer_schedule_exceptions_kind_check で拒否';
+  RAISE NOTICE 'OK: 未知の kind は trainer_schedule_exceptions_kind_check で拒否';
 END $$;
 
 -- (g) T1 の自分の例外の CRUD
