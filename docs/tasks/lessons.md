@@ -1147,3 +1147,12 @@
 - `SnackBar` は `persist = persist ?? action != null`。`SnackBarAction` を付けると `duration` が過ぎても閉じず、action か閉じるボタンを押すまで残る
 - 時間で消したい action 付きの SnackBar は `persist: false` と `duration` を明示する。続けて出しうるものは `hideCurrentSnackBar()` してから出し、古いものを溜めない
 - action のない SnackBar（`showRecordToast` 等）はこの影響を受けない
+
+## 予約グリッドの Studio UI（#148、2026-12-18）で得た知見
+
+### migration を当てていない新しい API を使う画面は、fetch をモックした一時ページで描画して確かめる
+- 新しい列・表に依存する画面を本物の Supabase につなぐと、未適用の migration で API が失敗し、本番のデータにも書いてしまう。`src/app/<一時ページ>` で `window.fetch` を差し替えて部品だけを描画し、ダミーの `NEXT_PUBLIC_SUPABASE_*` で `next dev` を起動した（middleware の `getUser` は失敗しても描画は進む）。一時ページはコミットしない
+- ドラッグの操作は、Chrome を `--remote-debugging-port` で起動し、CDP の `Input.dispatchMouseEvent` で本物のマウスの入力を送ると確かめられる（合成の PointerEvent では `setPointerCapture` が通らないことがある）。Node 24 の組み込み WebSocket で足りる
+
+### worktree で node_modules を本体の symlink にすると、next lint がプラグインを見つけられない
+- pnpm は eslint のプラグインを持ち上げないので、symlink 先から解決できない。`NODE_PATH=$PWD/node_modules/.pnpm/node_modules next lint` で動く
