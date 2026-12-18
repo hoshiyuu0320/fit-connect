@@ -13,7 +13,7 @@ class TrainerSchedule {
   @JsonKey(name: 'start_time')
   final String startTime; // "HH:mm:ss" 形式
   @JsonKey(name: 'end_time')
-  final String endTime; // "HH:mm:ss" 形式
+  final String endTime; // "HH:mm:ss" 形式。日の終わりは "24:00:00"（DateTime に変換しないこと）
   @JsonKey(name: 'is_available')
   final bool isAvailable;
   @DateTimeConverter()

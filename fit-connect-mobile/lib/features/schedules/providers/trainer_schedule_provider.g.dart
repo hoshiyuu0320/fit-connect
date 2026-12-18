@@ -6,9 +6,12 @@ part of 'trainer_schedule_provider.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$trainerSchedulesHash() => r'd080d990ac7cc7206450e5c3e79e78a097d222ce';
+String _$trainerSchedulesHash() => r'4a445839a76c9a279f59b95ea393251336ff6325';
 
 /// トレーナーのスケジュール一覧を取得するProvider
+///
+/// 1行 = 1曜日の1区間。同じ曜日に複数の行（区間）があり得るため、
+/// 曜日 → 開始時刻の順で返す。end_time は日の終わりとして "24:00:00" を取り得る。
 ///
 /// Copied from [trainerSchedules].
 @ProviderFor(trainerSchedules)
