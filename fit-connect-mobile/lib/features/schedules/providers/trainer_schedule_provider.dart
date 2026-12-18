@@ -18,6 +18,9 @@ class TrainerPresence {
 }
 
 /// トレーナーのスケジュール一覧を取得するProvider
+///
+/// 1行 = 1曜日の1区間。同じ曜日に複数の行（区間）があり得るため、
+/// 曜日 → 開始時刻の順で返す。end_time は日の終わりとして "24:00:00" を取り得る。
 @riverpod
 Future<List<TrainerSchedule>> trainerSchedules(TrainerSchedulesRef ref) async {
   final trainerId = ref.watch(currentTrainerIdProvider);
@@ -27,7 +30,8 @@ Future<List<TrainerSchedule>> trainerSchedules(TrainerSchedulesRef ref) async {
       .from('trainer_schedules')
       .select()
       .eq('trainer_id', trainerId)
-      .order('day_of_week', ascending: true);
+      .order('day_of_week', ascending: true)
+      .order('start_time', ascending: true);
 
   return (response as List)
       .map((json) => TrainerSchedule.fromJson(json))

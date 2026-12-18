@@ -430,6 +430,9 @@ INSERT INTO public.alerts (trainer_id, client_id, alert_type, severity, first_de
 INSERT INTO public.trainer_schedules (trainer_id, day_of_week, start_time, end_time) VALUES
   (pg_temp.rb_id('A'), 1, '09:00', '18:00');
 
+INSERT INTO public.trainer_schedule_exceptions (trainer_id, exception_date) VALUES
+  (pg_temp.rb_id('A'), CURRENT_DATE + 7);
+
 INSERT INTO public.push_subscriptions (trainer_id, endpoint, p256dh, auth) VALUES
   (pg_temp.rb_id('A'), 'https://push.example.invalid/rls-baseline-a', 'rls-baseline-p256dh', 'rls-baseline-auth');
 

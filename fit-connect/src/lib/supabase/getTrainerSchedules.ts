@@ -9,6 +9,7 @@ export async function getTrainerSchedules(
     .select('*')
     .eq('trainer_id', trainerId)
     .order('day_of_week', { ascending: true })
+    .order('start_time', { ascending: true })
 
   if (error) throw error
   return data ?? []
