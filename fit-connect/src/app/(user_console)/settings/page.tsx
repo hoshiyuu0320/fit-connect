@@ -7,7 +7,8 @@ import { getTrainerDetail } from '@/lib/supabase/getTrainerDetail'
 import { useUserStore } from '@/store/userStore'
 import { useTriageBadgeStore } from '@/store/triageBadgeStore'
 import { ProfileSection } from '@/components/settings/ProfileSection'
-import { ScheduleSection } from '@/components/settings/ScheduleSection'
+import { ScheduleSection } from '@/components/settings/schedule/ScheduleSection'
+import { BookingSettingsSection } from '@/components/settings/schedule/BookingSettingsSection'
 import { NotificationSection } from '@/components/settings/NotificationSection'
 import { BillingSection } from '@/components/settings/BillingSection'
 import { AccountSection } from '@/components/settings/AccountSection'
@@ -81,7 +82,8 @@ export default function SettingsPage() {
 
   return (
     <main className="h-[calc(100vh-48px)] overflow-y-auto bg-gray-50">
-      <div className="max-w-2xl mx-auto p-6 space-y-6">
+      {/* 設定列の中身を 896px にする（p-6 の左右 24px を足して 944px） */}
+      <div className="max-w-[944px] mx-auto p-6 space-y-6">
         {/* ヘッダー */}
         <div className="mb-8">
           <h1 className="text-2xl font-bold text-gray-900">設定</h1>
@@ -92,6 +94,9 @@ export default function SettingsPage() {
 
         {/* 対応スケジュール */}
         <ScheduleSection trainer={trainer} />
+
+        {/* 予約設定 */}
+        <BookingSettingsSection />
 
         {/* 通知設定 */}
         <NotificationSection trainerId={trainer.id} />
